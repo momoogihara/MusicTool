@@ -17,7 +17,7 @@
     .page + .page { page-break-before: always; }
     .band { position: absolute; left: 0; right: 0; top: 0; height: 9mm; background: var(--c); }
     .brand { display: flex; justify-content: space-between; align-items: center; margin-top: 2mm; }
-    .brand .casio { font-weight: 800; letter-spacing: .35em; font-size: 15pt; }
+    .brand .casio { width: 36mm; height: auto; display: block; }   /* official blue CASIO logo */
     .brand .ev { font-size: 9pt; font-weight: 700; letter-spacing: .18em; color: #6B6B78; }
     h1 { font-family: Fredoka, Inter, sans-serif; font-size: 40pt; line-height: 1; margin-top: 7mm; }
     h1 small { display: block; font-family: Inter, sans-serif; font-size: 12pt; font-weight: 700; letter-spacing: .2em; color: var(--c); margin-bottom: 3mm; }
@@ -51,7 +51,7 @@
   <!-- ===== Page 1: Animal Peekaboo ===== -->
   <section class="page" style="--c:#FF5A5F">
     <div class="band"></div>
-    <div class="brand"><span class="casio">CASIO</span><span class="ev">HORNBILL FESTIVAL · CASIO BOOTH · GAME ZONE</span></div>
+    <div class="brand"><img class="casio" src="img/casio_logo_blue.png" alt="CASIO"><span class="ev">HORNBILL FESTIVAL · CASIO BOOTH · GAME ZONE</span></div>
     <h1><small>GAME 1 · 30 SECONDS</small>Animal Peekaboo</h1>
     <p class="lead">An animal sings a little tune. Listen — then play it back on the CASIO keyboard!</p>
     <div class="row">
@@ -87,7 +87,7 @@
   <!-- ===== Page 2: Piano Challenge ===== -->
   <section class="page" style="--c:#2546FF">
     <div class="band"></div>
-    <div class="brand"><span class="casio">CASIO</span><span class="ev">HORNBILL FESTIVAL · CASIO BOOTH · GAME ZONE</span></div>
+    <div class="brand"><img class="casio" src="img/casio_logo_blue.png" alt="CASIO"><span class="ev">HORNBILL FESTIVAL · CASIO BOOTH · GAME ZONE</span></div>
     <h1><small>GAME 2 · 1 MINUTE</small>Piano Challenge</h1>
     <p class="lead">Read the score and play a whole song before the time runs out!</p>
     <div class="row">

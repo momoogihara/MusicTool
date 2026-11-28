@@ -231,9 +231,17 @@
       .home-foot { margin-top: 8px; }
       /* result: Instagram box on the right, score + buttons on the left */
       #result { max-width: 980px; padding-top: 10px; }
-      #result .card.with-ig { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); column-gap: 22px; align-items: start; }
-      #result .card.with-ig > * { grid-column: 1; }
-      #result .card.with-ig > #ig { grid-column: 2; grid-row: 1 / span 20; margin-top: 0; align-self: center; }
+      /* result = 2 columns on landscape: score + buttons left · Instagram / animals right (fits without scrolling).
+         The right-hand items sit in one block (.r-side), so each column keeps its own height. */
+      #result .card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .95fr); column-gap: 24px; align-items: start; padding: 18px 22px; }
+      #result .card > * { grid-column: 1; }
+      #result .card > .r-side { grid-column: 2; grid-row: 1 / span 20; align-self: center; }
+      #result .r-side > #ig, #result .r-side > .ig-follow { margin-top: 0; }
+      #result .big { font-size: 2.9rem; } #result .grade { font-size: 2.1rem; }
+      #result .rgrid { margin: 10px 0; } #result .rbtns { margin-top: 12px; }
+      #result .album > * { width: 36px; height: 36px; }
+      /* while the top-3 Instagram form is open it has the right column to itself (album + song come back after Save or Skip) */
+      #result .igbox:not(.hidden):not(.done) ~ #r-album-label, #result .igbox:not(.hidden):not(.done) ~ #r-album, #result .igbox:not(.hidden):not(.done) ~ #r-song { display: none; }
     }
     @media (max-width: 820px) { .home-grid { grid-template-columns: 1fr; } }
     @media (max-width: 520px) { .levels { grid-template-columns: 1fr; } .hud .stat .v { font-size: 1.1rem; } .hud .stat { padding: 6px 8px; } .stat .l { font-size: .56rem; letter-spacing: .08em; } }
@@ -274,6 +282,7 @@
       </section>
     </div>
     <div class="home-foot">
+      <span id="qs-home"></span>
       <span class="eyebrow" id="device-label"></span>
     </div>
   </main>
@@ -335,6 +344,7 @@
         <button class="btn sub" id="home-btn">🏠 Change level / player</button>
       </div>
       <p class="lock-note" id="r-lock"></p>
+      <div id="qs-result" style="margin-top:10px;text-align:center"></div>
     </div>
   </main>
 
@@ -374,6 +384,7 @@
 
   <div id="toast" class="hidden"></div>
 
+  <script src="survey.js"></script>
   <script>
     /* ===== Hand-drawn style animal illustrations (SVG, viewBox 0 0 100 100) ===== */
     const INK = '#2B2B33';
@@ -745,7 +756,7 @@
 
     /* ---------- Sound ---------- */
     const freq = (pc, oct = 4) => midiToFreq(12 * (oct + 1) + pc);
-    function sing(pcs, dur = .45) { playTone(audio(), pcs.map(pc => freq(pc)), { dur: Math.max(.35, dur + .15), vol: .07 }); }
+    function sing(pcs, dur = .45) { playTone(audio(), pcs.map(pc => freq(pc)), { dur: Math.max(.35, dur + .15), vol: .14 }); }   // demo ("Listen…") is 2x louder than the player's own key sound (2026-11-28); 4-note chord peak ≈ .7, no clipping
     function buzz() { playTone(audio(), [146.8, 155.6], { dur: .35, vol: .05, type: 'square' }); }
     function chime() { const c = audio(); [0, 4, 7, 12].forEach((s, i) => setTimeout(() => playTone(c, [midiToFreq(72 + s)], { dur: .4, vol: .05, type: 'sine' }), i * 70)); }
 
@@ -1225,6 +1236,12 @@
     oplog('open_page', 'home', 'success');
     warmUp('page open');
     if (!/[?&]nohowto/.test(location.search)) openHowto('page open');
+    // Quick survey (shared design + link in survey.js): bottom-left of the home screen and under the result buttons
+    QuickSurvey.button($('qs-home'), 'home'); QuickSurvey.button($('qs-result'), 'result');
+    QuickSurvey.follow($('ig'));   // big Instagram follow block, above the result buttons (hidden while the top-3 form is open)
+    // group Instagram form, follow block, animal album and song line (they are next to each other already, so portrait order is unchanged)
+    (() => { const side = document.createElement('div'); side.className = 'r-side'; $('ig').before(side);
+      ['ig', null, 'r-album-label', 'r-album', 'r-song'].forEach(id => side.appendChild(id ? $(id) : document.querySelector('.ig-follow'))); })();
   </script>
 </body>
 </html>

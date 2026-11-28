@@ -315,8 +315,11 @@
   const LEVEL_COLOR = { beginner: '#3DDC97', intermediate: '#4CC9FF', advanced: '#FF5C8A' };
   const GAME_LIGHT = { piano: ['#2546FF', '#8F5CFF'], peekaboo: ['#FF7F3F', '#FF4F9A'] };
   const NOTE_COLORS = ['#FF5A5F', '#FFA62B', '#F5C02E', '#8CCB3A', '#2FBF71', '#20B8AE', '#2FA4E7', '#7B61FF', '#F2569F'];
+  // the white logo is drawn on the dark card; loaded once (same-site file, so the canvas can still be saved)
+  const LOGO = new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'img/casio_logo_white.png'; });
   async function drawCard(w) {
     try { await Promise.all(['800 100px Inter', '600 40px Inter', '700 100px Fredoka', '600 40px Fredoka'].map(f => document.fonts.load(f))); } catch (e) {}
+    const logo = await LOGO;   // official CASIO logo (white PNG); null → text fallback
     const p = w.pick, W = 1080, H = 1920, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const x = cv.getContext('2d');
     const F = (wt, px, cute) => `${wt} ${px}px ${cute ? 'Fredoka, ' : ''}Inter, system-ui, sans-serif`;
@@ -341,11 +344,11 @@
     [[210, 330, 16, '#FFD54A'], [880, 300, 22, '#fff'], [300, 840, 14, '#fff'], [800, 1110, 18, '#FFD54A'], [990, 1710, 14, '#fff'], [120, 1420, 18, '#FFD54A']].forEach(s => sparkle(...s));
 
     // 2. top: CASIO + event pill (Hornbill Festival · CASIO booth)
-    spaced('CASIO', W / 2, 180, F(800, 76), '#fff', 26);
+    if (logo) { const lw = 420, lh = lw * logo.height / logo.width; x.drawImage(logo, (W - lw) / 2, 178 - lh, lw, lh); }
+    else spaced('CASIO', W / 2, 180, F(800, 76), '#fff', 26);
     pill(EVENT_NAME + ' · CASIO BOOTH', 262, 800, 32, '#FFD54A', '#14142B', 40, 76, 4);
 
     // 3. game title — big, two lines, soft gradient
-    spaced('CASIO', W / 2, 410, F(700, 40), 'rgba(255,255,255,.78)', 14);
     const words = GAME_NAME[w.game].toUpperCase().split(' ');
     const tg = x.createLinearGradient(0, 430, 0, 700); tg.addColorStop(0, '#FFFFFF'); tg.addColorStop(1, hexA(LV, 1));
     x.save(); x.shadowColor = hexA(c1, .9); x.shadowBlur = 40;

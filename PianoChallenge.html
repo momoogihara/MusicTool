@@ -263,6 +263,13 @@
       #result-screen .card.with-ig > * { grid-column: 1; }
       #result-screen .card.with-ig > #ig { grid-column: 2; grid-row: 1 / span 20; margin-top: 0; align-self: center; }
       #result-screen .card.with-ig #result-sub { display: none; }
+      /* every result on a short landscape screen: tighter, so the buttons and 📋 Quick survey stay in view */
+      #result-screen .card { padding: 22px 26px 18px; }
+      #result-screen #result-sub, #result-screen #r-break { display: none; }
+      #result-screen #r-score { font-size: 2.6rem; }
+      #result-screen .result-grid { margin-top: 12px; } #result-screen .result-grid div { padding: 9px 6px; }
+      #result-screen .you { margin-top: 10px; padding: 9px; }
+      #result-screen .btn { margin-top: 14px; padding: 13px 30px; }
     }
     .foot-link { display: block; margin-top: 14px; font-size: .8rem; color: var(--muted); text-align: right; }
     .btn.danger { background: #D63B3B; }
@@ -416,7 +423,7 @@
           <div class="view" data-view><button data-mode="animal">🐾 Animals</button><button data-mode="notes" class="on">🎵 Notes</button></div>
         </div>
       </div>
-      <div class="foot-link" style="letter-spacing:.14em;font-weight:600">DEVICE · <span id="device-label"></span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px"><span id="qs-home"></span><div class="foot-link" style="letter-spacing:.14em;font-weight:600;margin-top:0">DEVICE · <span id="device-label"></span></div></div>
     </div>
 
     <div class="card board">
@@ -505,9 +512,11 @@
         <button class="btn ghost" id="choose-btn">Change song / player</button>
       </div>
       <p class="lock-note" id="r-lock"></p>
+      <div id="qs-result" style="margin-top:10px;text-align:center"></div>
     </div>
   </div>
 
+  <script src="survey.js"></script>
   <script>
     /* ===== Hand-drawn style animal illustrations (SVG, viewBox 0 0 100 100) ===== */
     const INK = '#2B2B33';
@@ -1614,6 +1623,9 @@
     $('open-howto').onclick = () => openHowto('button');
     $('howto-ok').onclick = () => $('howto').classList.add('hidden');
     if (!/[?&]nohowto/.test(location.search)) openHowto('page open');
+    // Quick survey (shared design + link in survey.js): bottom-left of the home screen and under the result buttons
+    QuickSurvey.button($('qs-home'), 'home'); QuickSurvey.button($('qs-result'), 'result');
+    QuickSurvey.follow($('ig'));   // big Instagram follow block, above the result buttons (hidden while the top-3 form is open)
   </script>
 </body>
 </html>

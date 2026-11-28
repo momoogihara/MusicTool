@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CASIO Quick Survey — poster + table cards (print)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Fredoka:wght@600;700&display=swap" rel="stylesheet">
+<!-- Print: A4 portrait, scale 100%. Page 1 = wall poster. Page 2 = two table cards (cut along the dashed line). -->
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Inter, Arial, sans-serif; color: #15151C; background: #E9E9EF; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .bar { position: sticky; top: 0; background: #15151C; color: #fff; padding: 10px 16px; display: flex; gap: 12px; align-items: center; justify-content: center; font-size: .9rem; z-index: 5; }
+  .bar button { font: 700 .9rem Inter, sans-serif; border: 0; border-radius: 999px; padding: 8px 18px; background: #fff; color: #15151C; cursor: pointer; }
+  .page { width: 210mm; height: 297mm; margin: 12px auto; background: #fff; overflow: hidden; position: relative; }
+  .page + .page { page-break-before: always; }
+  .card { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .band { position: absolute; left: 0; right: 0; top: 0; height: 7mm; background: linear-gradient(90deg, #FF5A5F, #F2569F 55%, #7B61FF); }
+  .brand { display: flex; justify-content: space-between; width: 100%; font-weight: 800; letter-spacing: .32em; }
+  .brand span:last-child { font-weight: 700; letter-spacing: .16em; color: #6B6B78; }
+  .eyebrow { font-weight: 800; letter-spacing: .24em; color: #8A8A96; }
+  h1 { font-family: Fredoka, Inter, sans-serif; font-weight: 700; line-height: 1.02; }
+  .reward { display: inline-flex; align-items: center; gap: .4em; font-weight: 800; color: #fff; background: linear-gradient(90deg, #FF5A5F, #F2569F);
+    border-radius: 999px; box-shadow: 0 6mm 12mm -8mm rgba(242,86,159,.8); }
+  .qr { border: .5mm solid #ECECF1; border-radius: 6mm; background: #fff; }
+  .qr img { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
+  .steps div { background: #F4F4F8; border-radius: 4mm; color: #44444F; line-height: 1.3; }
+  .steps b { display: grid; place-items: center; margin: 0 auto; border-radius: 50%; background: #15151C; color: #fff; }
+  .foot { color: #6B6B78; }
+  .foot b { color: #15151C; }
+
+  /* poster (A4) */
+  .poster { height: 297mm; padding: 16mm 18mm 14mm; }
+  .poster .brand { font-size: 15pt; } .poster .brand span:last-child { font-size: 8.5pt; }
+  .poster .eyebrow { font-size: 12pt; margin-top: 16mm; }
+  .poster h1 { font-size: 48pt; margin-top: 4mm; }
+  .poster .reward { font-size: 22pt; padding: 4mm 9mm; margin-top: 8mm; }
+  .poster .qr { width: 100mm; height: 100mm; padding: 3mm; margin-top: 10mm; }
+  .poster .steps { gap: 4mm; margin-top: 10mm; }
+  .poster .steps div { padding: 5mm 3mm; font-size: 12pt; }
+  .poster .steps b { width: 9mm; height: 9mm; font-size: 12pt; margin-bottom: 2mm; }
+  .poster .foot { margin-top: auto; font-size: 10.5pt; }
+
+  /* table cards (2 per A4, each 210 × 148.5 mm) */
+  .half { height: 148.5mm; padding: 10mm 14mm 8mm; display: grid; grid-template-columns: 70mm 1fr; grid-auto-rows: min-content; column-gap: 10mm; align-content: center; align-items: start; text-align: left; }
+  .half + .half { border-top: .4mm dashed #C9C9D2; }
+  .half .band { height: 5mm; }
+  .half .qr { width: 70mm; height: 70mm; padding: 2.5mm; grid-row: 1 / span 5; align-self: center; }
+  .half .eyebrow { font-size: 9pt; }
+  .half h1 { font-size: 27pt; margin-top: 2mm; }
+  .half .reward { font-size: 14pt; padding: 2.5mm 6mm; margin-top: 4mm; justify-self: start; }
+  .half .steps { gap: 2.5mm; margin-top: 5mm; }
+  .half .steps div { padding: 3mm 2mm; font-size: 8.5pt; text-align: center; }
+  .half .steps b { width: 6.5mm; height: 6.5mm; font-size: 9pt; margin-bottom: 1.2mm; }
+  .half .foot { font-size: 8pt; margin-top: 4mm; }
+  .half .tag { font-weight: 800; letter-spacing: .3em; font-size: 10pt; }
+  .logo { display: block; height: auto; }   /* official blue CASIO logo */
+  .poster .logo { width: 40mm; } .half .logo { width: 30mm; margin-bottom: 3mm; }
+  @media print { body { background: #fff; } .bar { display: none; } .page { margin: 0; } }
+</style>
+</head>
+<body>
+  <div class="bar">Quick Survey · page 1 = A4 poster · page 2 = 2 table cards (cut on the dashed line) <button onclick="print()">🖨 Print</button></div>
+
+  <section class="page">
+    <div class="card poster">
+      <div class="band"></div>
+      <div class="brand"><img class="logo" src="img/casio_logo_blue.png" alt="CASIO"><span>HORNBILL FESTIVAL · CASIO BOOTH</span></div>
+      <div class="eyebrow">QUICK SURVEY · 1 MIN</div>
+      <h1>Tell us what<br>you think</h1>
+      <div class="reward">🎁 Free CASIO sticker</div>
+      <div class="qr"><img src="img/survey_qr.png" alt="Survey QR code"></div>
+      <div class="steps">
+        <div><b>1</b>Scan with your phone</div>
+        <div><b>2</b>Answer the survey</div>
+        <div><b>3</b>Show the finished screen to our staff</div>
+      </div>
+      <p class="foot">Scan now, answer anytime today · <b>Follow @casiomusic_in</b> for today's top players</p>
+    </div>
+  </section>
+
+  <section class="page">
+    <div class="card half"><div class="band"></div>
+      <div class="qr"><img src="img/survey_qr.png" alt="Survey QR code"></div>
+      <div class="tag"><img class="logo" src="img/casio_logo_blue.png" alt="CASIO"></div>
+      <div><div class="eyebrow">QUICK SURVEY · 1 MIN</div><h1>Tell us what you think</h1></div>
+      <div class="reward">🎁 Free CASIO sticker</div>
+      <div class="steps"><div><b>1</b>Scan with your phone</div><div><b>2</b>Answer the survey</div><div><b>3</b>Show the finished screen to our staff</div></div>
+      <p class="foot">Scan now, answer anytime today · <b>@casiomusic_in</b></p>
+    </div>
+    <div class="card half"><div class="band"></div>
+      <div class="qr"><img src="img/survey_qr.png" alt="Survey QR code"></div>
+      <div class="tag"><img class="logo" src="img/casio_logo_blue.png" alt="CASIO"></div>
+      <div><div class="eyebrow">QUICK SURVEY · 1 MIN</div><h1>Tell us what you think</h1></div>
+      <div class="reward">🎁 Free CASIO sticker</div>
+      <div class="steps"><div><b>1</b>Scan with your phone</div><div><b>2</b>Answer the survey</div><div><b>3</b>Show the finished screen to our staff</div></div>
+      <p class="foot">Scan now, answer anytime today · <b>@casiomusic_in</b></p>
+    </div>
+  </section>
+</body>
+</html>
