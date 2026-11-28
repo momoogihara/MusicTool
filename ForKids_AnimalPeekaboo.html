@@ -511,13 +511,27 @@
     const midiToFreq = m => 440 * Math.pow(2, (m - 69) / 12);
 
     // Soft synth used for chords / notes
+    // All page sound goes through one soft clipper: unchanged up to 80 % of full scale, only the tops of loud chords
+    // are rounded off, so nothing crackles even at high volume (outdoor booth). (The built-in compressor made everything quieter.)
+    function limiterOf(ctx) {
+      if (ctx.__limiter) return ctx.__limiter;
+      const HEAD = 2, pre = ctx.createGain(), sh = ctx.createWaveShaper(), N = 4096, curve = new Float32Array(N);
+      pre.gain.value = 1 / HEAD;                       // the shaper only reads -1…1 → scale in, accept inputs up to ±2
+      for (let i = 0; i < N; i++) {
+        const x = (i / (N - 1) * 2 - 1) * HEAD, a = Math.abs(x);
+        curve[i] = Math.sign(x) * (a < .8 ? a : .8 + .2 * Math.tanh((a - .8) / .2));
+      }
+      sh.curve = curve; sh.oversample = '2x';
+      pre.connect(sh); sh.connect(ctx.destination);
+      return (ctx.__limiter = pre);
+    }
     function playTone(ctx, freqs, { dur = 1.2, vol = 0.09, type = 'triangle', attack = 0.01 } = {}) {
       const t = ctx.currentTime;
       const out = ctx.createGain();
       out.gain.setValueAtTime(0.0001, t);
       out.gain.exponentialRampToValueAtTime(vol, t + attack);
       out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      out.connect(ctx.destination);
+      out.connect(limiterOf(ctx));
       freqs.forEach(f => {
         const o = ctx.createOscillator(); o.type = type; o.frequency.value = f;
         const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = f * 2;
@@ -756,7 +770,10 @@
 
     /* ---------- Sound ---------- */
     const freq = (pc, oct = 4) => midiToFreq(12 * (oct + 1) + pc);
-    function sing(pcs, dur = .45) { playTone(audio(), pcs.map(pc => freq(pc)), { dur: Math.max(.35, dur + .15), vol: .14 }); }   // demo ("Listen…") is 2x louder than the player's own key sound (2026-11-28); 4-note chord peak ≈ .7, no clipping
+    function sing(pcs, dur = .45) { playTone(audio(), pcs.map(pc => freq(pc)), { dur: Math.max(.35, dur + .15), vol: DEMO_VOL }); }
+    // Demo ("Listen…") volume. Was .07, then .14 (2x); now about 5x as loud as the first value, for the noisy outdoor booth (2026-11-28).
+    // Chords would go over full scale at this level → the limiter above keeps them clean.
+    const DEMO_VOL = .07 * 5.6;
     function buzz() { playTone(audio(), [146.8, 155.6], { dur: .35, vol: .05, type: 'square' }); }
     function chime() { const c = audio(); [0, 4, 7, 12].forEach((s, i) => setTimeout(() => playTone(c, [midiToFreq(72 + s)], { dur: .4, vol: .05, type: 'sine' }), i * 70)); }
 
