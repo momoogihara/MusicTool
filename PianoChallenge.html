@@ -1531,7 +1531,8 @@
         you.className = 'you';
         if (r && r.ok) { you.textContent = `🏆 You are #${r.rank} of ${r.total} today (${Lname})` + (r.best > play.score ? ` · your best is ${r.best.toLocaleString()}` : '');
           // Instagram box: only top 3, and only when THIS play is the player's best (the ID is saved on this play's row)
-          if (sc.total > 0 && r.rank >= 1 && r.rank <= 3 && !(r.best > play.score)) igShow(play);
+          // 2026-12-01: top-3 Instagram ID box turned OFF for now. To turn it back on, remove the "//" on the next line.
+          // if (sc.total > 0 && r.rank >= 1 && r.rank <= 3 && !(r.best > play.score)) igShow(play);
           if (late) oplog('read_rank', LEVEL, 'success', 'late answer #' + r.rank, Math.round(performance.now() - t0));
         } else {
           const list = localRanking(LEVEL), me = list.findIndex(p => p.nickname === NICK) + 1;
