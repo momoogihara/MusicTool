@@ -245,6 +245,15 @@
     }
     @media (max-width: 820px) { .home-grid { grid-template-columns: 1fr; } }
     @media (max-width: 520px) { .levels { grid-template-columns: 1fr; } .hud .stat .v { font-size: 1.1rem; } .hud .stat { padding: 6px 8px; } .stat .l { font-size: .56rem; letter-spacing: .08em; } }
+
+    /* Terms & Conditions — must be ticked before Start (one centred line) */
+    .tc-row { display: flex; justify-content: center; margin: 16px 0 2px; }
+    .tc-line { display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border: 1.5px solid var(--line); border-radius: 12px; font-size: .95rem; line-height: 1.35; transition: border-color .15s, background .15s; }
+    .tc-line.on { border-color: #2546FF; background: #E9EDFF; }
+    .tc-line input { width: 22px; height: 22px; accent-color: #2546FF; flex: none; margin: 0; cursor: pointer; }
+    .tc-line label { cursor: pointer; }
+    .tc-line a { color: #2546FF; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+    .tc-need { text-align: center; font-size: .8rem; color: var(--muted); margin-top: 6px; min-height: 1.1em; }
   </style>
 </head>
 <body>
@@ -269,6 +278,11 @@
         <div class="levels" id="levels"></div>
         <div id="variant-box"><div class="seg" id="variant"><button data-v="animals" class="on">🐾 Animals</button><button data-v="notes">🎵 Notes</button></div></div>
 
+        <div class="tc-row"><div class="tc-line" id="tc-line">
+          <input type="checkbox" id="tc-ok"><label for="tc-ok">I have read and agree to the</label>
+          <a href="TnC_GameZone.pdf" target="_blank" rel="noopener" id="tc-link">Terms &amp; Conditions</a>
+        </div></div>
+        <div class="tc-need" id="tc-need">Tick the box above to start.</div>
         <div class="start-row">
           <button class="btn" id="start">▶ Start</button>
         </div>
@@ -326,8 +340,8 @@
           <h4>📸 Top 3! Get on CASIO's Instagram</h4>
           <p class="ig-p">The #1 player is posted in CASIO's Story every hour. Optional — you can skip.</p>
           <div class="ig-in"><span>@</span><input id="ig-id" maxlength="31" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="your Instagram ID"></div>
-          <label class="ig-c"><input type="checkbox" id="ig-agree"><span>It's OK for CASIO to post my nickname and score, and tag my Instagram.</span></label>
-          <label class="ig-c"><input type="checkbox" id="ig-adult"><span>I am 18 or older, or my parent says OK.</span></label>
+          <label class="ig-c"><input type="checkbox" id="ig-agree"><span>I hereby give my consent to CASIO India Co. Pvt. Ltd for collecting, processing and storing my Instagram ID, nickname and score for announcing winners, publishing winner cards and tagging my Instagram account on CASIO’s official Instagram page, in accordance with CASIO’s Privacy Policy at (<a href="https://www.casio.com/in/privacy/" target="_blank" rel="noopener">Casio India Privacy Policy</a>). I understand that this consent is voluntary and may be withdrawn at any time.</span></label>
+          <label class="ig-c"><input type="checkbox" id="ig-adult"><span>I am 18 years of age or above.</span></label>
           <div class="ig-err" id="ig-err"></div>
           <div class="ig-btns"><button class="btn" id="ig-save">Save</button><button class="btn sub" id="ig-skip">Skip</button></div>
         </div>
@@ -910,14 +924,32 @@
       $('dup-me').onclick = () => { nickOK = n; $('nick-dup').classList.add('hidden'); oplog('nick_same_player', n, 'success'); startGame(); };
     }
     let checking = false;
+
+    /* ---------- Terms & Conditions (2026-12-02) ----------
+       Start works only after the box is ticked. A new player (different nickname) must tick again;
+       "Try again" by the same player does not ask again. The PDF is TnC_GameZone.pdf next to this page. */
+    let tcNick = '';                                  // nickname of the player who last started with the box ticked
+    function syncTC() {
+      const ok = $('tc-ok').checked;
+      $('tc-line').classList.toggle('on', ok);
+      $('tc-need').textContent = ok ? '' : 'Tick the box above to start.';
+      if (!checking) $('start').disabled = !ok;
+    }
+    $('tc-ok').addEventListener('change', () => { syncTC(); oplog($('tc-ok').checked ? 'accept_terms' : 'untick_terms', 'terms', 'success'); });
+    $('tc-link').addEventListener('click', () => oplog('open_terms', 'TnC_GameZone.pdf', 'success'));
+    $('nick').addEventListener('input', () => {        // someone new typed a different name → ask again
+      if (tcNick && $('nick').value.trim().toLowerCase() !== tcNick) { tcNick = ''; $('tc-ok').checked = false; syncTC(); }
+    });
+    setTimeout(syncTC, 0);   // Start is grey until the box is ticked
     async function startFromHome() {
       if (checking) return;
+      if (!$('tc-ok').checked) { syncTC(); $('tc-line').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }   // T&C first
       const nick = readNick(); if (!nick) return;
       $('nick-dup').classList.add('hidden');
       if (nick.toLowerCase() !== nickOK.toLowerCase()) {
         checking = true; $('start').disabled = true; $('start').textContent = 'Checking name…';
         const taken = await nickTaken(nick);
-        checking = false; $('start').disabled = false; $('start').textContent = '▶ Start';
+        checking = false; $('start').disabled = !$('tc-ok').checked; $('start').textContent = '▶ Start';
         if (taken) { oplog('check_nick', nick, 'failed', 'already used today'); showDup(nick); return; }
       }
       startGame();
@@ -925,7 +957,7 @@
 
     function startGame() {
       const nick = readNick(); if (!nick) return;
-      nickOK = nick; pref.nick = nick; savePref();
+      nickOK = nick; pref.nick = nick; savePref(); tcNick = nick.toLowerCase();
       audio();
       const L = LEVELS[pref.level];
       Object.assign(G, { on: true, gen: G.gen + 1, L, levelId: pref.level, nick, time: GAME_SECONDS, score: 0, combo: 0, maxCombo: 0, cleared: 0, tune: 0,
