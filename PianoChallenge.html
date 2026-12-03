@@ -30,6 +30,7 @@
     }
     .app {
       height: 100vh;
+      height: 100dvh;   /* 2026-12-03: Android Chrome counts the address bar in 100vh, so the keyboard was cut off at the bottom */
       max-width: 1080px;
       margin: 0 auto;
       padding: calc(var(--bar, 0px) + 20px) 32px 24px;
@@ -350,7 +351,7 @@
     }
     @media (max-height: 560px) {   /* phones in landscape: let the page scroll */
       body { overflow-y: auto; }
-      .app { height: auto; min-height: 100vh; gap: 10px; padding-bottom: 16px; }
+      .app { height: auto; min-height: 100vh; min-height: 100dvh; gap: 10px; padding-bottom: 16px; }
       .brand h1 { font-size: 1.5rem; } .stat.timer .value { font-size: 2rem; } .stat .value { font-size: 1.1rem; }
       .white { height: 140px; } .black { height: 86px; }
       .keys-area { gap: 26px; }
@@ -914,7 +915,14 @@
 
     function buildPiano() {
       const whites = [], blacks = [];
-      for (let m = CUR.low; m <= CUR.high; m++) (isBlack(m) ? blacks : whites).push(m);
+      // 2026-12-03: Middle C (C4 = the 3rd C from the left on a 61-key CASIO) always sits in the centre,
+      // so players can match the screen to the real keyboard. Add white keys to the shorter side.
+      let lo = CUR.low, hi = CUR.high;
+      const whitesIn = (a, b) => { let n = 0; for (let m = a; m <= b; m++) if (!isBlack(m)) n++; return n; };
+      while (whitesIn(lo, 59) < whitesIn(61, hi)) { lo--; if (isBlack(lo)) lo--; }
+      while (whitesIn(61, hi) < whitesIn(lo, 59)) { hi++; if (isBlack(hi)) hi++; }
+      for (let m = lo; m <= hi; m++) (isBlack(m) ? blacks : whites).push(m);
+      const scOff = whites.indexOf(CUR.low);                               // PC shortcuts still start at the song's lowest key
       const avail = Math.min(innerWidth, 1180) - 70;
       const KW = Math.max(24, Math.min(92, avail / whites.length - 4));     // shrink keys so the whole range fits
       piano.style.setProperty('--kw', KW + 'px');
@@ -927,9 +935,9 @@
       whites.forEach((m, i) => {
         const k = document.createElement('div');
         k.className = 'white'; k.dataset.midi = m;
-        const sc = pcKeys ? (WHITE_KEYS[i] || '') : '';
+        const j = i - scOff, sc = pcKeys && j >= 0 ? (WHITE_KEYS[j] || '') : '';
         if (sc) SHORTCUT[sc] = m;
-        if (pcKeys && i < 7) SHORTCUT[String(i + 1)] = m;
+        if (pcKeys && j >= 0 && j < 7) SHORTCUT[String(j + 1)] = m;
         // Advanced: no note names on the keys either — find them by reading the score
         const name = !hints() ? '' : PC_NAME[m % 12] + (CUR.twoHands && m % 12 === 0 ? Math.floor(m / 12) - 1 : '');
         k.style.setProperty('--pc', PITCH_COLORS[m % 12]);
@@ -937,11 +945,12 @@
         k.addEventListener('pointerdown', () => handleInput(m));
         piano.appendChild(k);
       });
+      const bOff = blacks.filter(m => m < CUR.low).length;
       blacks.forEach((m, i) => {
         const left = whites.indexOf(m - 1);
         const b = document.createElement('div');
         b.className = 'black'; b.dataset.midi = m;
-        const sc = pcKeys ? (BLACK_KEYS[i] || '') : '';
+        const sc = pcKeys && i >= bOff ? (BLACK_KEYS[i - bOff] || '') : '';
         if (sc) SHORTCUT[sc] = m;
         b.innerHTML = `<span class="sc">${sc.toUpperCase()}</span>`;
         b.style.left = `${10 + (KW + 4) * (left + 1) - KW * .29}px`;
