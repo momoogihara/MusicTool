@@ -49,10 +49,12 @@
     log('access granted');
     const scan = () => {
       const ins = listInputs(a);
-      if (ins.length) set('r3', 'ok', ins.length + ' — ' + ins.map(i => (i && (i.name || i.manufacturer)) || 'unnamed').join(', '));
+      // 2026-12-08: show BOTH name and maker — needed to decide later how to allow only CASIO keyboards
+      const show = i => 'name: ' + ((i && i.name) || '(none)') + ' · maker: ' + ((i && i.manufacturer) || '(none)');
+      if (ins.length) set('r3', 'ok', ins.length + ' — ' + ins.map(show).join('  |  '));
       else set('r3', 'ng', '0 — check cable / power, then reload');
       ins.forEach(inp => {
-        if (!inp || inp.__t) return; inp.__t = true;
+        if (!inp || inp.__t) return; inp.__t = true; log('found ' + show(inp));
         const h = e => { const d = e && e.data ? e.data : e; keys++; set('r4', 'ok', keys + ' messages · last: [' + Array.from(d || []).join(', ') + ']'); log('MIDI ' + Array.from(d || []).join(' ')); };
         inp.onmidimessage = h;
       });
