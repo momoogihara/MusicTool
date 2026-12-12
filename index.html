@@ -86,7 +86,7 @@
           <div class="eyebrow">CASIO · INTERACTIVE MUSIC STUDIO</div>
           <h1>What would you like to do?</h1>
         </div>
-        <div class="lead">Play with a CASIO keyboard, your voice or a tap on the screen. Choose one to start.</div>
+        <div class="lead">Play with a CASIO keyboard or a tap on the screen. Choose one to start.</div>
       </header>
       <div class="modes">
         <a class="card mode" href="#games">
@@ -104,7 +104,7 @@
           <div class="body">
             <div class="row"><span class="level" style="background:#D9EBFF;color:#1F78D1">🎨 NO SCORE · NO RUSH</span></div>
             <h2>Music Lab</h2>
-            <p>Take your time: meet animal notes, turn your voice into a score, paint with sound or lead a band.</p>
+            <p>Take your time: meet animal notes, turn your melody into a score, paint with sound or lead a band.</p>
             <div class="inputs"><span>5 experiences</span><span>All ages</span></div>
             <span class="go">Explore →</span>
           </div>
@@ -214,9 +214,9 @@
         <div class="art" style="background:#FFF4EC" id="art-animal"></div>
         <div class="body">
           <div class="row"><span class="level" style="background:#FFE3D1;color:#D5591B">KIDS · BEGINNER</span><span class="num">01</span></div>
-          <h2>Sing &amp; Meet Animals</h2>
-          <p>Every note has its own animal friend. Play or sing a note and watch it pop up.</p>
-          <div class="inputs"><span>CASIO keyboard</span><span>Voice</span><span>Touch</span></div>
+          <h2>Play &amp; Meet Animals</h2>
+          <p>Every note has its own animal friend. Play a note and watch it pop up.</p>
+          <div class="inputs"><span>CASIO keyboard</span><span>Touch</span></div>
         </div>
       </a>
 
@@ -224,9 +224,9 @@
         <div class="art" style="background:#EEF6FF" id="art-score"></div>
         <div class="body">
           <div class="row"><span class="level" style="background:#D9EBFF;color:#1F78D1">BEGINNER</span><span class="num">02</span></div>
-          <h2>Sing to Score</h2>
+          <h2>Play to Score</h2>
           <p>Your melody is written onto real sheet music — then play it back.</p>
-          <div class="inputs"><span>CASIO keyboard</span><span>Voice</span><span>Touch</span></div>
+          <div class="inputs"><span>CASIO keyboard</span><span>Touch</span></div>
         </div>
       </a>
 
@@ -244,7 +244,7 @@
         <div class="art" style="background:#FAFAFB" id="art-visual"></div>
         <div class="body">
           <div class="row"><span class="level" style="background:#EDEDF2;color:#55555F">EVERYONE</span><span class="num">04</span></div>
-          <h2>Voice to Visual</h2>
+          <h2>Keys to Visual</h2>
           <p>Music becomes moving art. The key picks the colour, how hard you play sets the size.</p>
           <div class="inputs"><span>CASIO keyboard</span><span>Touch</span></div>
           <span class="alt" onclick="event.preventDefault(); location.href='index_VisualizesMusic.html'">Open screen-only version (no keyboard on screen) →</span>
@@ -420,20 +420,7 @@
 
     const Mic = {
       ctx: null, analyser: null, buf: null, freq: null, ready: false,
-      async init() {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Please open this page in the latest Google Chrome.');
-        this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-        const src = this.ctx.createMediaStreamSource(stream);
-        this.analyser = this.ctx.createAnalyser();
-        this.analyser.fftSize = 2048;
-        this.analyser.smoothingTimeConstant = 0.75;
-        this.buf = new Float32Array(this.analyser.fftSize);
-        this.freq = new Uint8Array(this.analyser.frequencyBinCount);
-        src.connect(this.analyser);
-        await this.ctx.resume();
-        this.ready = true;
-      },
+      // 2026-12-12: keyboard only — no microphone anywhere, so init() (getUserMedia) was removed
       audioCtx() { this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)(); return this.ctx; },
       // returns { volume 0..1, pitch Hz or -1 }
       read(noise = 0.06) {

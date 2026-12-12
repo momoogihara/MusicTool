@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sing & Meet Animals — CASIO</title>
+  <title>Play & Meet Animals — CASIO</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
@@ -53,8 +53,7 @@
   <canvas id="c"></canvas>
 
   <div class="hud">
-    <div class="brand">CASIO · <b>SING &amp; MEET ANIMALS</b></div>
-    <div class="mic" id="mic"><span class="dot"></span>MIC<div class="meter"><div id="meter"></div></div><span class="hz" id="hz">-- Hz</span></div>
+    <div class="brand">CASIO · <b>PLAY &amp; MEET ANIMALS</b></div>
   </div>
 
   <div id="now"><div class="pic" id="now-pic"><img id="now-img" alt=""></div><div><div class="chord fun" id="now-chord">C Major</div><div class="name" id="now-name">LION</div></div></div>
@@ -62,10 +61,9 @@
   <div id="intro">
     <div class="parade" id="parade"></div>
     <div class="eyebrow">CASIO · FOR BEGINNERS</div>
-    <h1 class="fun">Sing a note,<br>meet an animal!</h1>
-    <p>Every note has its own animal friend.<br>Sing “la~” high and low, tap the keys,<br>or just play your CASIO keyboard.</p>
-    <button class="btn" id="start">Start singing</button>
-    <button class="ghost" id="nomic">Play with keys only</button>
+    <h1 class="fun">Play a note,<br>meet an animal!</h1>
+    <p>Every note has its own animal friend.<br>Play your CASIO keyboard high and low<br>— or tap the keys on the screen.</p>
+    <button class="btn" id="start">▶ Start</button>
     <div id="error"></div>
   </div>
 
@@ -220,20 +218,7 @@
 
     const Mic = {
       ctx: null, analyser: null, buf: null, freq: null, ready: false,
-      async init() {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Please open this page in the latest Google Chrome.');
-        this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-        const src = this.ctx.createMediaStreamSource(stream);
-        this.analyser = this.ctx.createAnalyser();
-        this.analyser.fftSize = 2048;
-        this.analyser.smoothingTimeConstant = 0.75;
-        this.buf = new Float32Array(this.analyser.fftSize);
-        this.freq = new Uint8Array(this.analyser.frequencyBinCount);
-        src.connect(this.analyser);
-        await this.ctx.resume();
-        this.ready = true;
-      },
+      // 2026-12-12: keyboard only — the microphone is never used, so init() (getUserMedia) was removed
       audioCtx() { this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)(); return this.ctx; },
       // returns { volume 0..1, pitch Hz or -1 }
       read(noise = 0.06) {
@@ -508,9 +493,7 @@
     let last = performance.now();
     function frame(now) {
       const dt = Math.min(.05, (now - last) / 1000); last = now;
-      const { volume, pitch } = Mic.read(0.07);
-      document.getElementById('meter').style.width = `${Math.round(volume * 100)}%`;
-      document.getElementById('hz').textContent = pitch > 0 ? `${Math.round(pitch)} Hz` : '-- Hz';
+      const { volume, pitch } = Mic.read(0.07);   // keyboard only: always { 0, -1 }, so the voice part below never runs
       const st = stab.push(pitch);
       if (st) {
         trigger(st.midi, false);
@@ -552,11 +535,8 @@
 
     /* ---------- Start ---------- */
     const intro = document.getElementById('intro'), err = document.getElementById('error');
-    document.getElementById('start').addEventListener('click', async () => {
-      try { await Mic.init(); intro.style.display = 'none'; document.getElementById('mic').style.display = 'flex'; }
-      catch (e) { err.textContent = e.message && e.message.includes('Chrome') ? e.message : 'Microphone access is needed — or try “Play with keys only”.'; err.style.display = 'block'; }
-    });
-    document.getElementById('nomic').addEventListener('click', () => { Mic.audioCtx().resume(); intro.style.display = 'none'; });
+    // Start: no microphone — just unlock the sound (iPad / iPhone need one tap) and open the stage
+    document.getElementById('start').addEventListener('click', () => { try { Mic.audioCtx().resume(); } catch (e) {} intro.style.display = 'none'; });
 
     // CASIO keyboard: every key press calls its animal (no mic needed)
     CasioMIDI.onNote(m => { intro.style.display = 'none'; trigger(m, true, true); });

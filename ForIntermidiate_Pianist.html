@@ -89,7 +89,7 @@
     }
     .white {
       position: relative;
-      width: 92px; height: 230px;
+      width: var(--kw, 92px); height: 230px;
       margin: 0 2px;
       background: linear-gradient(#fff 0%, #fff 86%, #F1F1F4 100%);
       border-radius: 0 0 10px 10px;
@@ -114,7 +114,7 @@
     .white.miss { animation: shake .25s; background: linear-gradient(#fff, #FFE1E1); }
     .black {
       position: absolute; top: 10px;
-      width: 54px; height: 140px;
+      width: calc(var(--kw, 92px) * .58); height: 140px;
       background: linear-gradient(#2A2A33, #17171D);
       border-radius: 0 0 7px 7px;
       box-shadow: inset 0 -5px 0 #000, 0 3px 6px rgba(0,0,0,.35);
@@ -176,6 +176,38 @@
       .brand h1 { font-size: 1.5rem; } .stat.timer .value { font-size: 2rem; } .stat .value { font-size: 1.1rem; }
       .white { height: 140px; } .black { height: 86px; }
       .keys-area { gap: 26px; }
+    }
+    /* ---------- Phones (2026-12-12) ----------
+       Portrait: narrower side padding. Landscape: one screen, no scrolling — compact header,
+       the score is scaled to the height that is left, keys sized from the screen height. */
+    @media (max-width: 600px) and (orientation: portrait) {
+      .app { padding-left: 10px; padding-right: 10px; }
+      .score-head .title, .score-head .legend { display: none; }
+      .hint { display: none; }
+    }
+    @media (max-height: 500px) and (orientation: landscape) {
+      body { overflow: hidden; }
+      .app { height: 100vh; height: 100dvh; min-height: 0; padding: calc(var(--bar, 0px) + 6px) 14px 6px; gap: 6px; }
+      .brand .eyebrow { display: none; }
+      .brand h1 { font-size: 1.15rem; }
+      .stats { gap: 14px; } .stat .label { font-size: .55rem; letter-spacing: .1em; } .stat .value { font-size: .95rem; margin-top: 0; }
+      .stat.timer .value { font-size: 1.5rem; }
+      .score-card { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: 4px 10px; border-radius: 12px; }
+      .score-head { display: none; }
+      #score { flex: 1 1 0; min-height: 0; } #score svg { width: 100%; height: 100%; }
+      .keys-area { flex: 0 0 auto; gap: 4px; }
+      .hint { display: none; }
+      .white { height: 34vh; height: 34dvh; padding-bottom: 4px; gap: 1px; } .black { height: 21vh; height: 21dvh; }
+      .white.next::before { top: -14px; }
+      /* start / result cards fit the short screen */
+      .overlay { overflow-y: auto; padding-top: var(--bar, 0px); }
+      .card { padding: 14px 22px 12px; margin: 6px auto; }
+      .card .eyebrow { margin-bottom: 4px; }
+      .card h2 { font-size: 1.45rem; } .card p { margin-top: 6px; font-size: .9rem; line-height: 1.4; }
+      .steps { margin-top: 8px; gap: 18px; } .steps b { font-size: 1rem; margin-bottom: 0; }
+      .btn { margin-top: 10px; padding: 11px 30px; }
+      .result-grid { margin-top: 10px; } .result-grid div { padding: 8px 6px; }
+      #count-num { font-size: 6rem; }
     }
   </style>
 </head>
@@ -383,15 +415,22 @@
       piano.appendChild(k);
     });
     // black keys between C-D, D-E, F-G, G-A, A-B — playable (a wrong black key counts as a miss)
-    const KW = 96; // white width + margins
     [[0, 'C#', 'W'], [1, 'D#', 'E'], [3, 'F#', 'T'], [4, 'G#', 'Y'], [5, 'A#', 'U']].forEach(([i, n, sc]) => {
       const b = document.createElement('div');
-      b.className = 'black'; b.dataset.note = n;
+      b.className = 'black'; b.dataset.note = n; b.dataset.i = i;
       b.innerHTML = `<span class="sc">${sc}</span>`;
-      b.style.left = `${10 + KW * (i + 1) - 27}px`;
       b.addEventListener('pointerdown', e => { e.stopPropagation(); handleInput(n); });
       piano.appendChild(b);
     });
+    // 2026-12-12: key width follows the screen (was a fixed 92 px → cut off on phones). Black keys sit on the white-key borders.
+    function sizePiano() {
+      const avail = Math.min(piano.parentElement.clientWidth || innerWidth, 700) - 20;
+      const kw = Math.max(20, Math.min(92, avail / 7 - 4));
+      piano.style.setProperty('--kw', kw + 'px');
+      piano.querySelectorAll('.black').forEach(b => { b.style.left = `${10 + (kw + 4) * (+b.dataset.i + 1) - kw * .29}px`; });
+    }
+    sizePiano();
+    addEventListener('resize', sizePiano);
     const keyEl = n => piano.querySelector(`[data-note="${n}"]`);
 
     /* ---------- Score rendering (SVG) ---------- */

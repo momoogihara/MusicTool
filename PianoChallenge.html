@@ -92,7 +92,7 @@
     .white {
       position: relative;
       width: var(--kw, 92px); height: 230px;
-      margin: 0 2px;
+      margin: 0 var(--kgap, 2px);
       background: linear-gradient(#fff 0%, #fff 86%, #F1F1F4 100%);
       border-radius: 0 0 10px 10px;
       cursor: pointer;
@@ -356,6 +356,37 @@
       .white { height: 140px; } .black { height: 86px; }
       .keys-area { gap: 26px; }
     }
+    /* ---------- Phones (2026-12-12) ----------
+       Portrait: narrow side padding (the keys get the width); two-hand levels suggest turning the phone.
+       Landscape: one screen, no scrolling — compact header, the score shows one line, keys sized from the screen height. */
+    .rotate-tip { display: none; font-size: .78rem; font-weight: 600; color: var(--muted); background: var(--surface); border-radius: 999px; padding: 5px 12px; }
+    .piano.micro .white .nm, .piano.micro .white .ani { display: none !important; }
+    @media (max-width: 600px) and (orientation: portrait) {
+      .app { padding-left: 8px; padding-right: 8px; }
+      body.two-hands .rotate-tip { display: block; }
+      .keys-area { gap: 16px; }
+      .score-head .title, .score-head .legend { display: none; }   /* the song name is already at the top */
+      .score-head { justify-content: flex-end; }
+      .white.next::before { top: -14px; } .black.next::before { top: -16px; }
+    }
+    @media (max-height: 500px) and (orientation: landscape) {
+      body { overflow: hidden; }
+      .app { height: 100vh; height: 100dvh; min-height: 0; padding: calc(var(--bar, 0px) + 6px) 14px 6px; gap: 6px; }
+      .brand .eyebrow { display: none; }
+      .brand h1 { font-size: 1.15rem; }
+      .stats { gap: 14px; } .stat .label { font-size: .55rem; letter-spacing: .1em; } .stat .value { font-size: .95rem; margin-top: 0; }
+      .stat.timer .value { font-size: 1.5rem; }
+      .score-card { flex: 1 1 0; min-height: 0; padding: 4px 10px 2px; border-radius: 12px; }
+      .score-head { display: none; }
+      .keys-area { flex: 0 0 auto; gap: 4px; justify-content: flex-start; }
+      .ctrl { min-height: 28px; } .ctrl button { padding: 4px 12px; font-size: .78rem; }
+      .white { height: 30vh; height: 30dvh; padding-bottom: 4px; gap: 1px; } .black { height: 19vh; height: 19dvh; }
+      /* two hands: one score line has 2 staves, so the score needs more height → shorter keys */
+      .piano.two .white { height: 25vh; height: 25dvh; } .piano.two .black { height: 15vh; height: 15dvh; }
+      body.two-hands .app { gap: 4px; } body.two-hands .ctrl { min-height: 24px; } body.two-hands .ctrl button { padding: 2px 10px; }
+      .white .ani { width: min(60%, 24px) !important; }
+      .white.next::before { top: -14px; } .black.next::before { top: -16px; }
+    }
 
     /* Terms & Conditions — must be ticked before Start (one centred line) */
     .tc-row { display: flex; justify-content: center; margin: 16px 0 2px; }
@@ -401,6 +432,7 @@
 
     <div class="keys-area">
       <div class="ctrl"><button id="restart-btn">↺ Restart</button><button id="quit-btn">✕ Quit</button></div>
+      <div class="rotate-tip">📱↻ Turn your phone sideways for bigger keys</div>
       <div class="piano" id="piano"></div>
     </div>
   </div>
@@ -854,7 +886,7 @@
     const PC_NAME = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
     const LETTER_STEP = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
     const LETTER_PC = [0, 2, 4, 5, 7, 9, 11];
-    // same note → animal pairs as "Sing & Meet Animals"
+    // same note → animal pairs as "Play & Meet Animals"
     const ANIMAL_BY_PC = ['LION','CAT','RABBIT','SQUIRREL','ELEPHANT','FOX','PANDA','GIRAFFE','KOALA','ALLIGATOR','FLAMINGO','BIRD'];
     // same note colours as Animal Peekaboo
     const PITCH_COLORS = ['#FF5A5F','#FF7F3F','#FFA62B','#F5C02E','#8CCB3A','#2FBF71','#20B8AE','#2FA4E7','#4C74F6','#7B61FF','#B05CEB','#F2569F'];
@@ -923,11 +955,17 @@
       while (whitesIn(61, hi) < whitesIn(lo, 59)) { hi++; if (isBlack(hi)) hi++; }
       for (let m = lo; m <= hi; m++) (isBlack(m) ? blacks : whites).push(m);
       const scOff = whites.indexOf(CUR.low);                               // PC shortcuts still start at the song's lowest key
-      const avail = Math.min(innerWidth, 1180) - 70;
-      const KW = Math.max(24, Math.min(92, avail / whites.length - 4));     // shrink keys so the whole range fits
-      piano.style.setProperty('--kw', KW + 'px');
+      // shrink the keys so the whole range fits the width actually available (phones too: 2026-12-12,
+      // keys used to stop at 24 px and the right side was cut off on an iPhone)
+      const PAD = innerWidth <= 600 ? 4 : 10;
+      const avail = Math.min(piano.parentElement.clientWidth || innerWidth, 1180) - 2 * PAD;
+      const GAP = avail / whites.length < 26 ? 2 : 4;                        // thin gaps between small keys
+      const KW = Math.max(5, Math.min(92, avail / whites.length - GAP));
+      piano.style.setProperty('--kw', KW + 'px'); piano.style.setProperty('--kgap', GAP / 2 + 'px');
+      piano.style.padding = `${PAD}px ${PAD}px 0`;
       piano.classList.toggle('compact', KW < 60);
       piano.classList.toggle('tiny', KW < 40);
+      piano.classList.toggle('micro', KW < 16);                             // too thin for names / animals
       piano.classList.toggle('two', CUR.twoHands);
       document.body.classList.toggle('two-hands', CUR.twoHands);
       piano.innerHTML = ''; SHORTCUT = {};
@@ -953,7 +991,7 @@
         const sc = pcKeys && i >= bOff ? (BLACK_KEYS[i - bOff] || '') : '';
         if (sc) SHORTCUT[sc] = m;
         b.innerHTML = `<span class="sc">${sc.toUpperCase()}</span>`;
-        b.style.left = `${10 + (KW + 4) * (left + 1) - KW * .29}px`;
+        b.style.left = `${PAD + (KW + GAP) * (left + 1) - KW * .29}px`;
         b.addEventListener('pointerdown', e => { e.stopPropagation(); handleInput(m); });
         piano.appendChild(b);
       });
@@ -1089,12 +1127,20 @@
       song.events.forEach((ev, i) => { const bar = bars.find(b => ev.t >= b.start - EPS && ev.t < b.end - EPS); sysOfEvent[i] = bar ? bar.sys : 0; });
       // show two lines at a time; the score scrolls as you play
       const svgEl = scoreEl.querySelector('svg');
-      scoreEl.style.setProperty('--lines', Math.min(2, systems.length));
+      const LINES = innerHeight <= 500 && innerWidth > innerHeight ? 1 : 2;   // phone in landscape: one line at a time
+      scoreEl.style.setProperty('--lines', Math.min(LINES, systems.length));
       scoreEl.dataset.lines = systems.length;
       scoreEl.style.maxHeight = '';
+      svgEl.style.width = ''; svgEl.style.margin = '';
       requestAnimationFrame(() => {
+        if (LINES === 1) {   // phone in landscape: size the line to the height that is left (narrower, centred), so a whole line is always visible
+          const card = scoreEl.parentElement, cs = getComputedStyle(card);
+          const room = card.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4;
+          const fit = Math.min(svgEl.getBoundingClientRect().width / W, room / sysH);
+          if (fit > 0) { svgEl.style.width = W * fit + 'px'; svgEl.style.margin = '0 auto'; }
+        }
         const scale = svgEl.getBoundingClientRect().width / W;
-        scoreEl.style.maxHeight = `${Math.min(2, systems.length) * sysH * scale + 6}px`;   // at most two lines; less if the screen is short
+        scoreEl.style.maxHeight = `${Math.min(LINES, systems.length) * sysH * scale + 6}px`;   // at most two lines; less if the screen is short
         scrollToEvent(ev, true);
       });
     }

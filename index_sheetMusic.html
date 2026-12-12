@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sing to Score — CASIO</title>
+  <title>Play to Score — CASIO</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Fredoka:wght@500;600;700&family=Noto+Music&display=swap" rel="stylesheet">
   <style>
@@ -50,8 +50,7 @@
 
   <div class="hud">
     <div class="left">
-      <div class="brand">CASIO · <b>SING TO SCORE</b></div>
-      <div class="mic" id="mic"><span class="dot"></span>MIC<div class="meter"><div id="meter"></div></div><span class="hz" id="hz">-- Hz</span></div>
+      <div class="brand">CASIO · <b>PLAY TO SCORE</b></div>
     </div>
     <div class="tools">
       <div class="seg" id="mode">
@@ -65,11 +64,10 @@
 
   <div id="intro">
     <svg class="mini-staff" width="260" height="90" viewBox="0 0 260 90" id="mini"></svg>
-    <div class="eyebrow">CASIO · SING TO SCORE</div>
-    <h1 class="fun">Your voice becomes<br>sheet music</h1>
-    <p>Sing or play a melody on your CASIO keyboard — each note lands on the staff.<br>Then press <b>Play back</b> to hear your song.</p>
-    <button class="btn" id="start">Start singing</button>
-    <button class="ghost" id="nomic">Play with keys only</button>
+    <div class="eyebrow">CASIO · PLAY TO SCORE</div>
+    <h1 class="fun">Your melody becomes<br>sheet music</h1>
+    <p>Play a melody on your CASIO keyboard — each note lands on the staff.<br>Then press <b>Play back</b> to hear your song.</p>
+    <button class="btn" id="start">▶ Start</button>
     <div id="error"></div>
   </div>
 
@@ -224,20 +222,7 @@
 
     const Mic = {
       ctx: null, analyser: null, buf: null, freq: null, ready: false,
-      async init() {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Please open this page in the latest Google Chrome.');
-        this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-        const src = this.ctx.createMediaStreamSource(stream);
-        this.analyser = this.ctx.createAnalyser();
-        this.analyser.fftSize = 2048;
-        this.analyser.smoothingTimeConstant = 0.75;
-        this.buf = new Float32Array(this.analyser.fftSize);
-        this.freq = new Uint8Array(this.analyser.frequencyBinCount);
-        src.connect(this.analyser);
-        await this.ctx.resume();
-        this.ready = true;
-      },
+      // 2026-12-12: keyboard only — the microphone is never used, so init() (getUserMedia) was removed
       audioCtx() { this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)(); return this.ctx; },
       // returns { volume 0..1, pitch Hz or -1 }
       read(noise = 0.06) {
@@ -536,16 +521,14 @@
       });
       if (!notes.length) {
         ctx.fillStyle = '#B5B5C0'; ctx.font = '500 16px Inter, sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('Sing “la~” or tap a key — your first note will appear here', W / 2, top + SP * 2 + 6);
+        ctx.fillText('Play a key — your first note will appear here', W / 2, top + SP * 2 + 6);
       }
     }
 
     let last = performance.now();
     function frame(t) {
       const dt = Math.min(.05, (t - last) / 1000); last = t;
-      const { volume, pitch } = Mic.read(0.08);
-      document.getElementById('meter').style.width = `${Math.round(volume * 100)}%`;
-      document.getElementById('hz').textContent = pitch > 0 ? `${Math.round(pitch)} Hz` : '-- Hz';
+      const { volume, pitch } = Mic.read(0.08);   // keyboard only: always { 0, -1 }
       const st = stab.push(pitch);
       if (st) addNote(st.midi, false); else if (pitch < 0) lastMidi = -1;
       holdTimer -= dt; if (holdTimer <= 0 && !playing) activeMidi = -1;
@@ -581,11 +564,8 @@
     });
 
     const intro = document.getElementById('intro'), err = document.getElementById('error');
-    document.getElementById('start').addEventListener('click', async () => {
-      try { await Mic.init(); intro.style.display = 'none'; document.getElementById('mic').style.display = 'flex'; }
-      catch (e) { err.textContent = 'Microphone access is needed — or try “Play with keys only”.'; err.style.display = 'block'; }
-    });
-    document.getElementById('nomic').addEventListener('click', () => { Mic.audioCtx().resume(); intro.style.display = 'none'; });
+    // Start: no microphone — just unlock the sound (iPad / iPhone need one tap) and open the page
+    document.getElementById('start').addEventListener('click', () => { try { Mic.audioCtx().resume(); } catch (e) {} intro.style.display = 'none'; });
 
     // CASIO keyboard: each key press is written onto the staff (no mic needed)
     CasioMIDI.onNote(m => { intro.style.display = 'none'; addNote(m, true, true); });

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Voice to Visual — CASIO</title>
+  <title>Keys to Visual — CASIO</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
   <style>
@@ -42,7 +42,7 @@
   <canvas id="c"></canvas>
 
   <div class="hud">
-    <div class="brand">CASIO · <b>VOICE TO VISUAL</b></div>
+    <div class="brand">CASIO · <b>KEYS TO VISUAL</b></div>
     <div class="readout" id="readout">
       <div class="row">
         <div><div class="k">LEVEL</div><div class="v" id="vol">0.00</div></div>
@@ -56,9 +56,9 @@
 
   <div id="intro">
     <div class="eyebrow">CASIO · SOUND INSTALLATION</div>
-    <h1><span>Voice</span><span>to Visual</span></h1>
+    <h1><span>Keys</span><span>to Visual</span></h1>
     <p>Play the CASIO keyboard and watch your music turn into art. The key sets the colour and height, how hard you play sets the size, and chords paint many colours at once.</p>
-    <button class="btn" id="start">Start experience</button>
+    <button class="btn" id="start">▶ Start</button>
     <p style="font-size:.85rem;margin-top:12px">No keyboard? Tap the keys on the screen instead.</p>
     <div id="error"></div>
   </div>
@@ -97,20 +97,7 @@
 
     const Mic = {
       ctx: null, analyser: null, buf: null, freq: null, ready: false,
-      async init() {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Please open this page in the latest Google Chrome.');
-        this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)();
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-        const src = this.ctx.createMediaStreamSource(stream);
-        this.analyser = this.ctx.createAnalyser();
-        this.analyser.fftSize = 2048;
-        this.analyser.smoothingTimeConstant = 0.75;
-        this.buf = new Float32Array(this.analyser.fftSize);
-        this.freq = new Uint8Array(this.analyser.frequencyBinCount);
-        src.connect(this.analyser);
-        await this.ctx.resume();
-        this.ready = true;
-      },
+      // 2026-12-12: keyboard only — the microphone is never used, so init() (getUserMedia) was removed
       audioCtx() { this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)(); return this.ctx; },
       // returns { volume 0..1, pitch Hz or -1 }
       read(noise = 0.06) {
