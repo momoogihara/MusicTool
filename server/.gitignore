@@ -1,0 +1,6 @@
+# build output (dotnet)
+bin/
+obj/
+TestResults/
+*.user
+.vs/

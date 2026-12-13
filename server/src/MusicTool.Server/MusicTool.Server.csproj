@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>MusicTool.Server</RootNamespace>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <!-- Packages (Dapper, Microsoft.Data.SqlClient, Microsoft.Identity.Web, QRCoder) are added in the steps that use them (SPEC_server.md S11). -->
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MusicTool.Server.Tests" />
+  </ItemGroup>
+
+</Project>

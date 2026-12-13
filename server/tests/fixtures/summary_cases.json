@@ -1,0 +1,447 @@
+{
+ "_comment": "Same input → same error in Code.gs v5 (tests/check_codegs_parity.js) and in SummaryValidator (SummaryValidatorTests). {today+N} = India date N days from today. \"__delete__\" removes the field.",
+ "device_id": "d-26c584",
+ "sites": [
+  "SCH-DL-001",
+  "NEW-ABCDEF"
+ ],
+ "base": {
+  "date": "{today}",
+  "device_id": "d-26c584",
+  "site_code": "SCH-DL-001",
+  "game": "piano",
+  "level": "beginner",
+  "song": "mary",
+  "time_band": "10-12",
+  "plays": 3,
+  "clears": 2,
+  "avg_score": 500,
+  "max_score": 900,
+  "avg_accuracy": 0.8,
+  "app_version": "2027.01.1",
+  "sent_at": "2027-01-15T10:00:00Z"
+ },
+ "rows": [
+  {
+   "name": "valid row",
+   "patch": {},
+   "error": ""
+  },
+  {
+   "name": "numbers sent as text",
+   "patch": {
+    "plays": "3",
+    "clears": "2",
+    "avg_score": "500.4",
+    "max_score": "900",
+    "avg_accuracy": "0.8"
+   },
+   "error": ""
+  },
+  {
+   "name": "no accuracy: empty text",
+   "patch": {
+    "avg_accuracy": ""
+   },
+   "error": ""
+  },
+  {
+   "name": "no accuracy: null",
+   "patch": {
+    "avg_accuracy": null
+   },
+   "error": ""
+  },
+  {
+   "name": "no accuracy: missing",
+   "patch": {
+    "avg_accuracy": "__delete__"
+   },
+   "error": ""
+  },
+  {
+   "name": "tomorrow is fine",
+   "patch": {
+    "date": "{today+1}"
+   },
+   "error": ""
+  },
+  {
+   "name": "30 days ago is fine",
+   "patch": {
+    "date": "{today-30}"
+   },
+   "error": ""
+  },
+  {
+   "name": "date missing",
+   "patch": {
+    "date": "__delete__"
+   },
+   "error": "bad date"
+  },
+  {
+   "name": "date with slashes",
+   "patch": {
+    "date": "2027/01/15"
+   },
+   "error": "bad date"
+  },
+  {
+   "name": "date as number",
+   "patch": {
+    "date": 20270115
+   },
+   "error": "bad date"
+  },
+  {
+   "name": "impossible calendar date",
+   "patch": {
+    "date": "2027-13-45"
+   },
+   "error": "date out of range"
+  },
+  {
+   "name": "5 days ahead",
+   "patch": {
+    "date": "{today+5}"
+   },
+   "error": "date out of range"
+  },
+  {
+   "name": "40 days ago",
+   "patch": {
+    "date": "{today-40}"
+   },
+   "error": "date out of range"
+  },
+  {
+   "name": "other device",
+   "patch": {
+    "device_id": "d-000000"
+   },
+   "error": "bad device_id"
+  },
+  {
+   "name": "device id in capitals",
+   "patch": {
+    "device_id": "D-26C584"
+   },
+   "error": "bad device_id"
+  },
+  {
+   "name": "unknown site",
+   "patch": {
+    "site_code": "XXX-00-000"
+   },
+   "error": "unknown site_code"
+  },
+  {
+   "name": "needs_review site is accepted",
+   "patch": {
+    "site_code": "NEW-ABCDEF"
+   },
+   "error": ""
+  },
+  {
+   "name": "unknown game",
+   "patch": {
+    "game": "guitar"
+   },
+   "error": "unknown game"
+  },
+  {
+   "name": "game in capitals",
+   "patch": {
+    "game": "PIANO"
+   },
+   "error": "unknown game"
+  },
+  {
+   "name": "unknown level",
+   "patch": {
+    "level": "expert"
+   },
+   "error": "unknown level"
+  },
+  {
+   "name": "level as number",
+   "patch": {
+    "level": 1
+   },
+   "error": "unknown level"
+  },
+  {
+   "name": "song with - and _",
+   "patch": {
+    "song": "ode-2_X"
+   },
+   "error": ""
+  },
+  {
+   "name": "song with a space",
+   "patch": {
+    "song": "a b"
+   },
+   "error": "bad song"
+  },
+  {
+   "name": "song too long",
+   "patch": {
+    "song": "aaaaaaaaaaaaaaaaaaaaa"
+   },
+   "error": "bad song"
+  },
+  {
+   "name": "peekaboo with a song",
+   "patch": {
+    "game": "peekaboo",
+    "song": "mary"
+   },
+   "error": "bad song"
+  },
+  {
+   "name": "peekaboo without song",
+   "patch": {
+    "game": "peekaboo",
+    "song": ""
+   },
+   "error": ""
+  },
+  {
+   "name": "peekaboo with song 0 (falsy)",
+   "patch": {
+    "game": "peekaboo",
+    "song": 0
+   },
+   "error": ""
+  },
+  {
+   "name": "band 00-24",
+   "patch": {
+    "time_band": "00-24"
+   },
+   "error": ""
+  },
+  {
+   "name": "band backwards",
+   "patch": {
+    "time_band": "12-10"
+   },
+   "error": "bad time_band"
+  },
+  {
+   "name": "band past 24",
+   "patch": {
+    "time_band": "22-25"
+   },
+   "error": "bad time_band"
+  },
+  {
+   "name": "band one digit",
+   "patch": {
+    "time_band": "1-2"
+   },
+   "error": "bad time_band"
+  },
+  {
+   "name": "band missing",
+   "patch": {
+    "time_band": "__delete__"
+   },
+   "error": "bad time_band"
+  },
+  {
+   "name": "plays 0",
+   "patch": {
+    "plays": 0
+   },
+   "error": "bad plays"
+  },
+  {
+   "name": "plays 10001",
+   "patch": {
+    "plays": 10001
+   },
+   "error": "bad plays"
+  },
+  {
+   "name": "plays 2.5",
+   "patch": {
+    "plays": 2.5
+   },
+   "error": "bad plays"
+  },
+  {
+   "name": "plays text",
+   "patch": {
+    "plays": "abc"
+   },
+   "error": "bad plays"
+  },
+  {
+   "name": "plays empty text",
+   "patch": {
+    "plays": ""
+   },
+   "error": "bad plays"
+  },
+  {
+   "name": "clears more than plays",
+   "patch": {
+    "clears": 4
+   },
+   "error": "bad clears"
+  },
+  {
+   "name": "clears negative",
+   "patch": {
+    "clears": -1
+   },
+   "error": "bad clears"
+  },
+  {
+   "name": "avg_score negative",
+   "patch": {
+    "avg_score": -1
+   },
+   "error": "bad avg_score"
+  },
+  {
+   "name": "avg_score over 20000",
+   "patch": {
+    "avg_score": 20001,
+    "max_score": 20001
+   },
+   "error": "bad avg_score"
+  },
+  {
+   "name": "avg_score empty text counts as 0 (same as Code.gs)",
+   "patch": {
+    "avg_score": ""
+   },
+   "error": ""
+  },
+  {
+   "name": "max below avg",
+   "patch": {
+    "max_score": 400
+   },
+   "error": "bad max_score"
+  },
+  {
+   "name": "max over 20000",
+   "patch": {
+    "max_score": 20001
+   },
+   "error": "bad max_score"
+  },
+  {
+   "name": "accuracy 1.2",
+   "patch": {
+    "avg_accuracy": 1.2
+   },
+   "error": "bad avg_accuracy"
+  },
+  {
+   "name": "accuracy negative",
+   "patch": {
+    "avg_accuracy": -0.1
+   },
+   "error": "bad avg_accuracy"
+  },
+  {
+   "name": "accuracy text",
+   "patch": {
+    "avg_accuracy": "x"
+   },
+   "error": "bad avg_accuracy"
+  },
+  {
+   "name": "version empty",
+   "patch": {
+    "app_version": ""
+   },
+   "error": "bad app_version"
+  },
+  {
+   "name": "version with a space",
+   "patch": {
+    "app_version": "v 1"
+   },
+   "error": "bad app_version"
+  },
+  {
+   "name": "version too long",
+   "patch": {
+    "app_version": "111111111111111111111"
+   },
+   "error": "bad app_version"
+  },
+  {
+   "name": "version with - and _",
+   "patch": {
+    "app_version": "2027.01.1-beta_2"
+   },
+   "error": ""
+  },
+  {
+   "name": "row is null",
+   "patch": "__null__",
+   "error": "not a row"
+  },
+  {
+   "name": "row is text",
+   "patch": "__text__",
+   "error": "not a row"
+  }
+ ],
+ "batches": [
+  {
+   "name": "rows missing",
+   "rows": "__delete__",
+   "error": "no rows"
+  },
+  {
+   "name": "empty list",
+   "rows": [],
+   "error": "no rows"
+  },
+  {
+   "name": "501 rows",
+   "repeat": 501,
+   "error": "too many rows"
+  },
+  {
+   "name": "500 rows are fine",
+   "repeat": 500,
+   "error": ""
+  },
+  {
+   "name": "1 good + 2 bad → nothing saved, first reason",
+   "rows": [
+    {},
+    {
+     "level": "expert"
+    },
+    {
+     "plays": 0
+    }
+   ],
+   "error": "bad rows: unknown level",
+   "rejected": [
+    1,
+    2
+   ]
+  },
+  {
+   "name": "25 bad rows → only 20 listed",
+   "repeat": 25,
+   "patch": {
+    "plays": 0
+   },
+   "error": "bad rows: bad plays",
+   "rejectedCount": 20
+  }
+ ]
+}
