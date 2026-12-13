@@ -1,0 +1,6 @@
+@page
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AdminAuth.SalesPolicy)]
+@{
+    // the Home page with numbers comes in step 5; until then the only page is "Set up a device"
+    Response.Redirect("/admin/activate");
+}

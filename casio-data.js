@@ -177,6 +177,17 @@
   }
   const cachedSites = () => store.get(K.sites, []);
   const requestSite = (site_type, site_name) => api('POST', null, { action: 'site_request', site_type, site_name });
+  // company server (SPEC_server.md §10): the server adds api.url = '/api' to config.js. Google / Cloudflare keep it empty.
+  const isServer = () => !!(CFG.api && CFG.api.url === '/api');
+  // set-up QR from CASIO staff → this device gets its own token and its place (the code itself is never stored or logged)
+  async function activate(code) {
+    const r = await api('POST', null, { action: 'activate', code }, { url: '/api', key: '' });
+    if (r.ok) {
+      setConn('/api', r.token);
+      setSite({ site_code: r.site.site_code, site_type: r.site.site_type, site_name: r.site.site_name, state: r.site.state || '', city: r.site.city || '', set_at: new Date().toISOString() });
+    }
+    return r;
+  }
 
   /* ---------- no site → games stop here (one switch: features.unsetSite) ---------- */
   function guard(page) {
@@ -194,5 +205,5 @@
   }
 
   window.CasioData = { F, CFG, store, today: dayOf, deviceId, conn, setConn, site, siteCode, setSite, timeBand, plays, addPlay, ranking,
-    todayCount, waiting, resetRanking, nameParts, nameBadge, summaryRows, allDates, api, send, autoSend, checkPin, loadSites, cachedSites, requestSite, guard };
+    todayCount, waiting, resetRanking, nameParts, nameBadge, summaryRows, allDates, api, send, autoSend, checkPin, loadSites, cachedSites, requestSite, guard, isServer, activate };
 })();

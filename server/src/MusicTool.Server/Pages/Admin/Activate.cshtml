@@ -1,0 +1,65 @@
+@page
+@model MusicTool.Server.Pages.Admin.ActivateModel
+@{
+    ViewData["Title"] = "Set up a device";
+    var nonce = HttpContext.Items["csp-nonce"] as string;
+    var types = new[] { ("school", "🏫 School"), ("dealer", "🏬 Dealer"), ("event", "🎪 Event") };
+}
+<h1>📱 Set up a device</h1>
+<p class="lead">Choose the place, then show the QR to the device camera. The QR works once and stops after @Model.Hours hours.</p>
+
+@if (Model.Made is { } m)
+{
+  <div class="card qr">
+    <img src="data:image/png;base64,@m.QrPng" alt="Set-up QR for @m.Site.site_name">
+    <div class="until">📍 @m.Site.site_name@(m.Site.state.Length > 0 ? $" ({m.Site.state})" : "")</div>
+    <div>Works until @m.Until. One device only.</div>
+    <label for="url">Or open this link on the device</label>
+    <input type="text" id="url" value="@m.Url" readonly>
+    <button type="button" class="btn sub" id="copy">📋 Copy link</button>
+    <a class="btn wa" href="@m.WhatsApp" target="_blank" rel="noopener noreferrer">💬 Share on WhatsApp</a>
+    <a class="btn sub" href="/admin/activate">➕ Make another QR</a>
+  </div>
+}
+else
+{
+  <form method="post" class="card">
+    <label for="type">1. Type of place</label>
+    <select id="type">
+      <option value="">Choose…</option>
+      @foreach (var (v, t) in types) { <option value="@v">@t</option> }
+    </select>
+    <label for="site">2. Place</label>
+    <select id="site" name="SiteCode" required>
+      <option value="">Choose…</option>
+      @foreach (var (v, t) in types)
+      {
+        <optgroup label="@t" data-type="@v">
+          @foreach (var s in Model.Sites.Where(x => x.site_type == v))
+          {
+            <option value="@s.site_code" selected="@(s.site_code == Model.SiteCode)">@s.site_name@(s.city.Length > 0 ? " · " + s.city : "")@(s.state.Length > 0 ? $" ({s.state})" : "")</option>
+          }
+        </optgroup>
+      }
+    </select>
+    @if (Model.Error is not null) { <div class="msg err" role="alert">⚠️ @Model.Error</div> }
+    <button type="submit" class="btn">🔳 Make QR</button>
+    <p class="note">Can't find the place? Ask the MusicTool admin to add it.</p>
+  </form>
+}
+
+@section Scripts {
+<script nonce="@nonce">
+  // type → only the places of that type (the list still works without this script: grouped by type)
+  const type = document.getElementById('type'), site = document.getElementById('site');
+  if (type && site) type.addEventListener('change', () => {
+    site.querySelectorAll('optgroup').forEach(g => { g.hidden = !!type.value && g.dataset.type !== type.value; });
+    if (site.selectedOptions[0] && site.selectedOptions[0].parentElement.hidden) site.value = '';
+  });
+  const copy = document.getElementById('copy');
+  if (copy) copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(document.getElementById('url').value); copy.textContent = '✅ Copied'; }
+    catch (e) { document.getElementById('url').select(); copy.textContent = 'Select the link and copy it'; }
+  });
+</script>
+}

@@ -9,7 +9,7 @@
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
 
-  <!-- Packages (SPEC_server.md S11): Dapper + Microsoft.Data.SqlClient now; Microsoft.Identity.Web, QRCoder in steps 4-5. -->
+  <!-- Packages (SPEC_server.md S11): Dapper, Microsoft.Data.SqlClient, Microsoft.Identity.Web, QRCoder (nothing else). -->
 
   <ItemGroup>
     <InternalsVisibleTo Include="MusicTool.Server.Tests" />
@@ -20,6 +20,8 @@
     <!-- not used directly: pinned because SqlClient 8.0.0 brings 10.0.15, which has a known high-severity issue (GHSA-jhxf-6qff-p2jg) -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
+    <PackageReference Include="Microsoft.Identity.Web" Version="4.19.0" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
   </ItemGroup>
 
 </Project>

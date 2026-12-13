@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Dapper;
+using System.Net;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -84,6 +86,12 @@ public sealed class App : WebApplicationFactory<Program>
             ["MusicTool:StaticRoot"] = TestDb.RepoRoot,
             ["MusicTool:Security:StaffPin"] = "8642",   // test value only
             ["MusicTool:RateLimit:ApiPerMinute"] = "100000",
+            ["MusicTool:RateLimit:ActivatePerMinute"] = "100000",
+            ["MusicTool:Security:QrSigningKey"] = SigningKey,
+            ["MusicTool:PublicBaseUrl"] = "https://musictool.test",
+            // dummy app registration (no login happens in these tests; it only lets the EntraId mode start)
+            ["AzureAd:TenantId"] = "00000000-0000-0000-0000-000000000001",
+            ["AzureAd:ClientId"] = "00000000-0000-0000-0000-000000000002",
         };
         foreach (var (k, v) in settings ?? []) _settings[k] = v;
     }
@@ -92,7 +100,23 @@ public sealed class App : WebApplicationFactory<Program>
     {
         b.UseEnvironment(_env);
         foreach (var (k, v) in _settings) b.UseSetting(k, v);
-        b.ConfigureTestServices(s => s.AddSingleton<TimeProvider>(Clock));
+        b.ConfigureTestServices(s =>
+        {
+            s.AddSingleton<TimeProvider>(Clock);
+            s.AddSingleton<IStartupFilter>(new FakeIp());   // the in-memory server has no IP; staff logs must show one
+        });
+    }
+
+    /// <summary>Test signing key (random per test run; the real one is only in the server's environment).</summary>
+    public static readonly string SigningKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
+
+    private sealed class FakeIp : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((ctx, n) => { ctx.Connection.RemoteIpAddress ??= IPAddress.Parse("10.0.3.25"); return n(ctx); });
+            next(app);
+        };
     }
 
     public static string NewDeviceId() => "d-" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(3)).ToLowerInvariant();

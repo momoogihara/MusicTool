@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading.RateLimiting;
 using MusicTool.Server.Data;
 using MusicTool.Server.Security;
 
@@ -10,11 +12,15 @@ namespace MusicTool.Server.Api;
 /// /api — same shape and the same error strings as Code.gs v5 (SPEC_server.md §4), so the games need no change
 /// except activation (step 4). The token goes in "key", where the games already put the Code.gs KEY.
 /// </summary>
-public sealed class LegacyApi(SiteStore sites, DeviceStore devices, SummaryStore summary, OpLog log, PinGuard pins,
-                              TimeProvider clock, TimeZoneInfo zone, ILogger<LegacyApi> errors)
+public sealed partial class LegacyApi(SiteStore sites, DeviceStore devices, SummaryStore summary, OpLog log, PinGuard pins,
+                              ActivationCode codes, MusicToolOptions opts, TimeProvider clock, TimeZoneInfo zone, ILogger<LegacyApi> errors)
 {
     public const int Version = 6, MaxBodyBytes = 256 * 1024;
-    public static readonly string[] Actions = ["summary", "sites", "site_request", "pin"];
+    public static readonly string[] Actions = ["activate", "summary", "sites", "site_request", "pin"];
+
+    // activate has its own, lower limit (10 per minute per IP, §4-1): it is the only action without a token
+    private readonly PartitionedRateLimiter<string> _activateLimit = PartitionedRateLimiter.Create<string, string>(ip =>
+        RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions { PermitLimit = opts.RateLimit.ActivatePerMinute, Window = TimeSpan.FromMinutes(1) }));
 
     public static void Map(WebApplication app)
     {
@@ -48,6 +54,8 @@ public sealed class LegacyApi(SiteStore sites, DeviceStore devices, SummaryStore
         var dev = SummaryValidator.Clean(Str(d, "device_id"), 12);
         var place = "POST /api " + SummaryValidator.Clean(action, 20);
         var actor = dev.Length > 0 ? dev : "-";
+
+        if (action == "activate") return await ActivateAsync(h, d, actor, place, sw);   // the only action without a token
 
         // the token: every failure is "wrong key" for the device (the games already show a message for it);
         // the real reason goes to op_log only
@@ -87,6 +95,45 @@ public sealed class LegacyApi(SiteStore sites, DeviceStore devices, SummaryStore
         if (row.device_id != dev) return (null, "device_id differs from the token's device");
         await devices.TouchAsync(row.device_id, null);
         return (row, "");
+    }
+
+    /* ---------- activate: QR code → device token (SPEC_server.md §5) ---------- */
+    private async Task<IResult> ActivateAsync(HttpContext h, JsonElement d, string actor, string place, Stopwatch sw)
+    {
+        using var lease = _activateLimit.AttemptAcquire(h.Connection.RemoteIpAddress?.ToString() ?? "-");
+        if (!lease.IsAcquired) return Results.Json(new { ok = false, error = "too many requests" }, statusCode: StatusCodes.Status429TooManyRequests);
+
+        async Task<IResult> No(string error, string why)
+        {
+            await log.WriteAsync(new OpEntry("device", actor, "device", place, "activate", "failed") { Error = why, Ms = Ms(sw) });
+            return Fail(error);
+        }
+
+        var dev = Str(d, "device_id");
+        if (!DeviceIdRx().IsMatch(dev)) return await No("bad device_id", "bad device_id");
+
+        // every problem with the code is "bad code" for the device; the real reason (and 8 characters of the nonce) go to op_log
+        var check = codes.Verify(Str(d, "code"), clock.GetUtcNow());
+        var tag = check.Payload is { } pl ? $" (QR {pl.NonceForLog}, {pl.SiteCode})" : "";
+        if (!check.Ok) return await No("bad code", "bad code: " + check.Failure + tag);
+        var p = check.Payload!;
+
+        var site = await sites.GetAsync(p.SiteCode);
+        if (site is not { active: true }) return await No("site inactive", "site inactive" + tag);
+
+        var token = Tokens.New();
+        var expires = clock.GetUtcNow().UtcDateTime.AddDays(opts.DeviceTokenDays);
+        if (!await devices.ActivateAsync(dev, site.site_code, Tokens.Hash(token), p.CreatedBy, p.Nonce, expires))
+            return await No("bad code", "bad code: already used" + tag);
+
+        await log.WriteAsync(new OpEntry("device", dev, "device", place, "activate", "success")
+            { Target = site.site_code, Change = $"set up at {site.site_code} with QR {p.NonceForLog} made by {p.CreatedBy}", Ms = Ms(sw) });   // never the token or the whole code
+        return Results.Json(new
+        {
+            ok = true, token,
+            site = new SiteInfo(site.site_code, site.site_type, site.site_name, site.city, site.state),
+            expires = expires.ToString("yyyy-MM-ddTHH:mm:ssZ")
+        });
     }
 
     private async Task<IResult> SummaryAsync(JsonElement d, DeviceRow device, string place, Stopwatch sw)
@@ -192,4 +239,5 @@ public sealed class LegacyApi(SiteStore sites, DeviceStore devices, SummaryStore
 
     private static string Short(string action) => action.Length == 0 ? "-" : SummaryValidator.Clean(action, 30);
     private static int Ms(Stopwatch sw) => (int)sw.ElapsedMilliseconds;
+    [GeneratedRegex("^d-[0-9a-f]{6}$")] private static partial Regex DeviceIdRx();
 }

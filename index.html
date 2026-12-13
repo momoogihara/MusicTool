@@ -777,6 +777,7 @@
        ===================================================================== */
     const $ = id => document.getElementById(id);
     const D = window.CasioData, store = D.store;
+    const SERVER = D.isServer();   // company server version (§10): set up by QR, place is shown only
     const GAMES = { peekaboo: 'Animal Peekaboo', piano: 'Piano Challenge' };
     const TYPES = { school: 'School', dealer: 'Dealer', event: 'Event' };
     function oplog(action, target, result, detail, ms) {
@@ -818,7 +819,14 @@
       showPart('st-lock'); setTimeout(() => $('st-pin').focus(), 50);
       oplog('open_settings', 'settings', 'success');
     }
-    function firstTime() { $('st-conn-slot').appendChild($('st-conn')); fillConn(); showPart('st-first'); }
+    function firstTime() {
+      if (SERVER) {   // company server: devices are set up with a QR from CASIO staff, never by typing a key
+        $('st-first').querySelector('h3').textContent = '🔧 This device is not set up yet';
+        $('st-first').querySelector('p').textContent = 'Ask CASIO staff for a set-up QR, then scan it with this device’s camera.';
+        $('st-conn-slot').replaceChildren(); showPart('st-first'); return;
+      }
+      $('st-conn-slot').appendChild($('st-conn')); fillConn(); showPart('st-first');
+    }
     function fillConn() { const c = D.conn(); $('st-url').value = c.url; $('st-key').value = c.key; msg('st-conn-err', ''); }
     function closeStaff() { $('staff').classList.add('hidden'); $('st-pin').value = ''; $('st-key').value = ''; if (location.hash === '#staff') history.replaceState(null, '', '#games'); }
     $('open-staff').onclick = openStaff;
@@ -835,11 +843,14 @@
         const r = await D.checkPin(pin), ms = Math.round(performance.now() - t0);
         oplog('unlock_settings', 'settings', r.ok ? 'success' : 'failed', r.ok ? '' : r.error, ms);   // the PIN itself is never logged
         if (r.ok) { $('st-pin').value = ''; openMain(); return; }
-        if (r.error === 'wrong key') { msg('st-lock-err', 'This device’s key is wrong. Enter the server address and key again.'); setTimeout(firstTime, 1500); return; }
+        if (r.error === 'wrong key') {
+          if (SERVER) return msg('st-lock-err', 'This device needs to be set up again. Ask CASIO staff for a new set-up QR.');
+          msg('st-lock-err', 'This device’s key is wrong. Enter the server address and key again.'); setTimeout(firstTime, 1500); return;
+        }
         msg('st-lock-err', {
           'wrong pin': 'Wrong PIN. Please try again.',
           'too many tries': 'Too many wrong tries. Wait 10 minutes, then try again.',
-          'pin not set': 'The PIN is not set on the server yet. Ask IT (Script properties → STAFF_PIN).',
+          'pin not set': SERVER ? 'The PIN is not set on the server yet. Ask IT.' : 'The PIN is not set on the server yet. Ask IT (Script properties → STAFF_PIN).',
           'pin same as key': 'The PIN must be different from the key. Ask IT to change STAFF_PIN.'
         }[r.error] || 'The server needs the update (Code.gs v5). Ask IT.');
       } catch (e) {
@@ -883,6 +894,12 @@
       const s = D.site();
       $('st-type').value = s ? s.site_type : '';
       SITES = D.cachedSites(); fillSites(s && s.site_code); showHere(); staffInfo();
+      if (SERVER) {   // the place comes from the set-up QR; changing it here could put a device at the wrong place
+        $('st-type').disabled = $('st-site').disabled = true;
+        ['st-save', 'st-new', 'st-conn-box'].forEach(id => $(id).classList.add('hidden'));
+        $('st-here').textContent += ' — To change the place, ask CASIO staff for a new QR.';
+        return;
+      }
       D.loadSites().then(list => { SITES = list; fillSites(($('st-site').value || (D.site() || {}).site_code)); })
         .catch(e => { if (!SITES.length) msg('st-err', 'Could not load the list of sites. Check the internet and open again.'); oplog('load_sites', 'sites', 'failed', e.message); });
     }
@@ -946,7 +963,8 @@
       $('st-send').disabled = false; staffInfo();
       oplog('send_summary', 'summary', r.ok ? 'success' : 'failed', r.ok ? `${r.rows} rows, ${r.plays} plays` : r.error, ms);
       if (r.ok) msg('st-msg', r.rows ? '✅ Today’s summary was sent.' : '✅ Nothing to send yet.', true);
-      else if (r.error === 'wrong key') msg('st-msg', '⚠️ Could not send: the key is wrong. Ask IT to check 🔌 Connection. Your data is safe on this device.');
+      else if (r.error === 'wrong key') msg('st-msg', SERVER ? '⚠️ Could not send: this device needs to be set up again. Ask CASIO staff for a new set-up QR. Your data is safe on this device.'
+        : '⚠️ Could not send: the key is wrong. Ask IT to check 🔌 Connection. Your data is safe on this device.');
       else if (/^bad rows/.test(r.error || '')) msg('st-msg', '⚠️ The server did not accept the data (' + r.error.replace('bad rows: ', '') + '). Ask IT. Your data is safe on this device.');
       else msg('st-msg', '⚠️ Could not send. Check the internet and try again. Your data is safe on this device.');
       return r;
@@ -994,9 +1012,39 @@
       }
     };
     const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    /* ---------- set-up QR: index.html#activate=<code> (company server only, §10) ---------- */
+    function notice(title, text) {
+      $('stc-title').textContent = title; $('stc-text').textContent = text;
+      $('stc-yes').textContent = 'OK'; $('stc-yes').className = 'b'; $('stc-no').classList.add('hidden');
+      $('st-confirm').classList.remove('hidden');
+      $('stc-yes').onclick = () => { $('st-confirm').classList.add('hidden'); $('stc-no').classList.remove('hidden'); };
+    }
+    async function activateFromHash() {
+      if (!location.hash.startsWith('#activate=')) return;
+      const code = decodeURIComponent(location.hash.slice('#activate='.length));
+      history.replaceState(null, '', '#games');   // the code must not stay in the address bar or the history
+      if (!SERVER) return;
+      notice('Setting up this device…', 'Please wait.');
+      const t0 = performance.now();
+      try {
+        const r = await D.activate(code), ms = Math.round(performance.now() - t0);
+        oplog('activate', r.ok ? r.site.site_code : 'qr', r.ok ? 'success' : 'failed', r.ok ? '' : r.error, ms);   // never the code or the token
+        if (r.ok) { showDevice(); notice('✅ Device set up', `This device is set up for ${r.site.site_name}.`); D.autoSend(oplog); return; }
+        notice('⚠️ Not set up', {
+          'bad code': 'This QR can’t be used (it may be old or already used). Ask CASIO staff for a new QR.',
+          'site inactive': 'This place is turned off. Ask CASIO staff.',
+          'too many requests': 'Too many tries. Wait 1 minute, then scan the QR again.'
+        }[r.error] || 'Something went wrong. Ask CASIO staff for a new QR.');
+      } catch (e) {
+        oplog('activate', 'qr', 'failed', e.name === 'AbortError' ? 'timeout' : e.message, Math.round(performance.now() - t0));
+        notice('⚠️ Not set up', 'Could not reach the server. Check the internet, then scan the same QR again.');
+      }
+    }
+
     addEventListener('online', () => D.autoSend(oplog));
     D.autoSend(oplog);   // plays from an earlier day that were not sent → send now
     showDevice();
+    activateFromHash();
     showView();
   </script>
 </body>

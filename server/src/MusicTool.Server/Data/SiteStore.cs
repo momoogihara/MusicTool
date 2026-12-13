@@ -20,6 +20,16 @@ public sealed class SiteStore(Db db)
             """)).AsList();
     }
 
+    public sealed record SiteRow(string site_code, string site_type, string site_name, string city, string state, bool active);
+
+    public async Task<SiteRow?> GetAsync(string code)
+    {
+        await using var c = await db.OpenAsync();
+        return await c.QuerySingleOrDefaultAsync<SiteRow>(
+            "SELECT site_code, site_type, site_name, ISNULL(city, N'') AS city, ISNULL(state, N'') AS state, active FROM dbo.sites WHERE site_code = @code",
+            new { code });
+    }
+
     /// <summary>Which of these codes exist (needs_review and inactive places count: their totals are kept, as in Code.gs).</summary>
     public async Task<HashSet<string>> ExistingAsync(IEnumerable<string> codes)
     {

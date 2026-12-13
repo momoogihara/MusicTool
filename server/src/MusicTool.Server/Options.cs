@@ -15,7 +15,13 @@ public sealed class MusicToolOptions
     public SecurityOptions Security { get; set; } = new();
     public RateLimitOptions RateLimit { get; set; } = new();
 
-    public sealed class AuthOptions { public string Mode { get; set; } = "EntraId"; }
+    /// <summary>EntraId (real) | Dev (development only: a fixed user with DevRole) | Windows (waiting for IT, §13).</summary>
+    public sealed class AuthOptions
+    {
+        public string Mode { get; set; } = "EntraId";
+        public string DevUser { get; set; } = "dev.sales@local";
+        public string DevRole { get; set; } = "Sales";
+    }
     public sealed class RetentionOptions { public int OpLogDays { get; set; } = 365; public int SummaryDays { get; set; } }
     /// <summary>Env: MusicTool__Security__StaffPin / MusicTool__Security__QrSigningKey. Never logged.</summary>
     public sealed class SecurityOptions { public string? StaffPin { get; set; } public string? QrSigningKey { get; set; } }

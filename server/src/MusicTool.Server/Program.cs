@@ -1,6 +1,7 @@
 // MusicTool company server — SPEC_server.md
-// Step 3: /api (ping, summary, sites, site_request, pin) + game pages as static files.
-// Activation (QR), admin pages and Entra ID login are added in steps 4–5.
+// Step 4: /api (+ activate), /admin/activate (Entra ID login), game pages as static files.
+// The other admin pages are added in step 5.
+using System.Security.Cryptography;
 using System.Threading.RateLimiting;
 using Microsoft.Extensions.FileProviders;
 using MusicTool.Server;
@@ -15,14 +16,16 @@ var opts = builder.Configuration.GetSection(MusicToolOptions.Section).Get<MusicT
 var conn = builder.Configuration.GetConnectionString("MusicTool");
 if (string.IsNullOrWhiteSpace(conn))
     throw new InvalidOperationException("ConnectionStrings__MusicTool is not set (environment variable).");
-if (opts.Auth.Mode == "Dev" && !builder.Environment.IsDevelopment())
-    throw new InvalidOperationException("MusicTool:Auth:Mode = Dev is for development only. Use EntraId or Windows.");
 var zone = opts.Zone();
+var codes = ActivationCode.FromSetting(opts.Security.QrSigningKey);   // missing / short key → stops here (§9)
+AdminAuth.Add(builder, opts);                                         // Dev outside Development → stops here (§12)
+builder.Services.AddRazorPages(o => o.Conventions.AuthorizeFolder("/Admin", AdminAuth.SalesPolicy).AllowAnonymousToPage("/Admin/Denied"));
 
 builder.Services.AddSingleton(opts);
 builder.Services.AddSingleton(zone);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(new Db(conn));
+builder.Services.AddSingleton(codes);
 builder.Services.AddSingleton<SiteStore>();
 builder.Services.AddSingleton<DeviceStore>();
 builder.Services.AddSingleton<SummaryStore>();
@@ -60,6 +63,23 @@ if (args is ["dev-device", var devId, var siteCode, ..])
     return;
 }
 
+// ---- admin pages: security headers here only (the games use Google Fonts, so they get none — §9) ----
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Request.Path.StartsWithSegments("/admin"))
+    {
+        var nonce = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
+        ctx.Items["csp-nonce"] = nonce;
+        var h = ctx.Response.Headers;
+        h.ContentSecurityPolicy = $"default-src 'self'; script-src 'nonce-{nonce}'; style-src 'nonce-{nonce}'; img-src 'self' data:; " +
+                                  "form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'";
+        h.XContentTypeOptions = "nosniff";
+        h["Referrer-Policy"] = "no-referrer";
+        h.CacheControl = "no-store";
+    }
+    await next();
+});
+
 // ---- game pages (same server as /api → relative URL, no CORS) ----
 var root = Path.GetFullPath(Path.Combine(app.Environment.ContentRootPath, opts.StaticRoot));
 if (Directory.Exists(root))
@@ -78,14 +98,26 @@ if (Directory.Exists(root))
         { ctx.Response.StatusCode = StatusCodes.Status404NotFound; return; }
         await next();
     });
+    // config.js: the repo keeps api.url empty (it is public, and Cloudflare/Google use it too);
+    // this server adds '/api' when it serves the file, so the games here talk to this server (§10)
+    app.MapGet("/config.js", () =>
+    {
+        var path = Path.Combine(root, "config.js");
+        return File.Exists(path)
+            ? Results.Text(File.ReadAllText(path) + "\n// added by the company server: same server → relative path, device token in key\nwindow.APP_CONFIG.api.url = '/api';\n", "text/javascript; charset=utf-8")
+            : Results.NotFound();
+    });
     app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
     app.UseStaticFiles(new StaticFileOptions { FileProvider = files });
 }
 else app.Logger.LogWarning("StaticRoot {Root} not found: game pages are not served", root);
 
 app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapGet("/healthz", () => Results.Text("ok"));
 LegacyApi.Map(app);
+app.MapRazorPages();
 app.Run();
 
 // lets the test project start the app (WebApplicationFactory)
