@@ -1621,9 +1621,9 @@
       const you = $('r-you'), Lname = LEVELS[LEVEL].label;
       igHide();
       if (rec) {
-        $('r-name').textContent = `${rec.name} · ${CUR.title}`;
+        $('r-name').innerHTML = D.nameBadge(rec.name, CUR.title, (ANIMAL_IMG[D.nameParts(rec.name).label.split(' ')[0].toUpperCase()] || {}).src);
         you.className = 'you';
-        you.textContent = rec.saved ? `🏆 You are #${rec.rank} today! (${Lname})` : 'Your score could not be saved on this device. Please tell CASIO staff.';
+        you.textContent = rec.saved ? `🏆 Great job, ${D.nameParts(rec.name).label}! You are #${rec.rank} today (${Lname})` : 'Your score could not be saved on this device. Please tell CASIO staff.';
         lockResult(false); shownPlay = rec.id; return;
       }
       you.className = 'you wait'; you.textContent = 'Checking today’s ranking…';

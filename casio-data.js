@@ -52,6 +52,33 @@
     return `🎵 Player ${all.length + 1}`;   // 1,188 names are used up — practically never
   }
 
+  /* ---------- name badge on the result screen ----------
+     "🦊 Fox 32" alone looked like a random label, so the result shows it as the player's name for today:
+     a big animal + "YOUR NAME TODAY" + the name (same look in both games). */
+  const escH = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function nameParts(n) { const m = /^(\S+)\s+(.+)$/.exec(String(n || '')); return m ? { emoji: m[1], label: m[2] } : { emoji: '🎵', label: String(n || '') }; }
+  let badgeCss = false;
+  // img = the game's own animal picture (same art as the game); without it the emoji is shown
+  function nameBadge(n, sub, img) {
+    if (!badgeCss) {
+      badgeCss = true;
+      const st = document.createElement('style');
+      st.textContent = `.cd-name { display: inline-flex; align-items: center; gap: 12px; margin: 8px auto 2px; padding: 7px 20px 7px 8px; border-radius: 999px;
+          background: #FFF6DC; border: 2px solid #FFD66B; color: #15151C; max-width: 100%; }
+        .cd-name .cd-emo img { width: 80%; height: 80%; object-fit: contain; }
+        .cd-name .cd-emo { flex: 0 0 auto; width: 58px; height: 58px; display: grid; place-items: center; font-size: 2.3rem; line-height: 1; background: #fff; border-radius: 50%; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+        .cd-name .cd-txt { display: flex; flex-direction: column; text-align: left; line-height: 1.15; min-width: 0; }
+        .cd-name small { font: 800 .66rem Inter, sans-serif; letter-spacing: .14em; color: #9A7414; }
+        .cd-name b { font: 700 1.55rem Fredoka, Inter, sans-serif; white-space: nowrap; }
+        .cd-name i { font: 500 .84rem Inter, sans-serif; font-style: normal; color: #6E6E7A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        @media (max-height: 500px) and (orientation: landscape) { .cd-name { margin: 2px auto 0; padding: 4px 14px 4px 5px; gap: 8px; }
+          .cd-name .cd-emo { width: 40px; height: 40px; font-size: 1.6rem; } .cd-name b { font-size: 1.15rem; } .cd-name small { font-size: .58rem; } }`;
+      document.head.appendChild(st);
+    }
+    const p = nameParts(n);
+    return `<span class="cd-name"><span class="cd-emo">${img ? `<img src="${escH(img)}" alt="">` : escH(p.emoji)}</span><span class="cd-txt"><small>YOUR NAME TODAY</small><b>${escH(p.label)}</b>${sub ? `<i>🎵 ${escH(sub)}</i>` : ''}</span></span>`;
+  }
+
   /* ---------- plays ---------- */
   const plays = () => store.get(K.plays, []);
   // r = { level, song, score, clear (bool), acc (0–1 or null) } → saved play + its place today
@@ -167,5 +194,5 @@
   }
 
   window.CasioData = { F, CFG, store, today: dayOf, deviceId, conn, setConn, site, siteCode, setSite, timeBand, plays, addPlay, ranking,
-    todayCount, waiting, resetRanking, summaryRows, allDates, api, send, autoSend, checkPin, loadSites, cachedSites, requestSite, guard };
+    todayCount, waiting, resetRanking, nameParts, nameBadge, summaryRows, allDates, api, send, autoSend, checkPin, loadSites, cachedSites, requestSite, guard };
 })();

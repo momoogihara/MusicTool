@@ -1148,7 +1148,7 @@
       oplog('finish_game', G.levelId, 'success', `${G.nick} ${G.score} pts, ${G.cleared} tunes, acc ${acc}%`, Date.now() - G.startedAt);
 
       $('r-eyebrow').textContent = `${L.name.toUpperCase()} · RESULT`;
-      $('r-name').textContent = `${G.nick}`;
+      if (rec) $('r-name').innerHTML = D.nameBadge(rec.name, '', (ANIMAL_IMG[D.nameParts(rec.name).label.split(' ')[0].toUpperCase()] || {}).src); else $('r-name').textContent = `${G.nick}`;
       $('r-score').textContent = G.score.toLocaleString();
       $('r-grade').textContent = grade;
       $('r-cleared').textContent = G.cleared; $('r-combo').textContent = '×' + G.maxCombo; $('r-acc').textContent = acc + '%';
@@ -1163,7 +1163,7 @@
       if (G.score > 0) burst(innerWidth / 2, innerHeight * .3, PITCH_COLORS, 60);
       if (rec) {
         you.className = 'you';
-        you.textContent = rec.saved ? `🏆 You are #${rec.rank} today! (${L.name})` : 'Your score could not be saved on this device. Please tell CASIO staff.';
+        you.textContent = rec.saved ? `🏆 Great job, ${D.nameParts(rec.name).label}! You are #${rec.rank} today (${L.name})` : 'Your score could not be saved on this device. Please tell CASIO staff.';
         lockResult(false); shownPlay = rec.id; return;
       }
 
