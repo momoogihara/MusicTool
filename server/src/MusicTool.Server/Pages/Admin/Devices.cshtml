@@ -1,0 +1,58 @@
+@page
+@model MusicTool.Server.Pages.Admin.DevicesModel
+@{ ViewData["Title"] = "Devices"; ViewData["Wide"] = true; }
+<h1>💻 Devices</h1>
+<p class="lead">A device that is turned off cannot send data. You can turn it on again at any time.</p>
+
+@if (Model.Ask is { } a)
+{
+  <div class="card" role="alertdialog" aria-labelledby="ask-t">
+    <h2 id="ask-t">Turn off @a.device_id?</h2>
+    <p>Turn off @a.device_id at @a.site_name? This device will stop sending data. You can turn it on again later.</p>
+    <form method="post" asp-page-handler="off">
+      <input type="hidden" name="id" value="@a.device_id">
+      <button class="btn danger" type="submit">⛔ Turn off</button>
+    </form>
+    <a class="btn sub" href="/admin/devices">Cancel</a>
+  </div>
+}
+else
+{
+  <form method="get" class="filters">
+    <div><label for="site">Place</label><select id="site" name="site"><option value="">All</option>
+      @foreach (var s in Model.Places) { <option value="@s.site_code" selected="@(Model.Site == s.site_code)">@s.site_name</option> }</select></div>
+    <div><label for="status">On / off</label><select id="status" name="status"><option value="">All</option>
+      <option value="active" selected="@(Model.Status == "active")">On</option><option value="revoked" selected="@(Model.Status == "revoked")">Off</option></select></div>
+    <button class="btn" type="submit">🔍 Show</button>
+  </form>
+  <div class="row"><span class="muted small">@Model.List.Count devices</span></div>
+  <div class="tbl"><table class="cards">
+    <thead><tr><th>Device</th><th>Place</th><th>Status</th><th>Last used</th><th>Version</th><th>Set up</th><th>Works until</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var d in Model.List)
+    {
+      <tr>
+        <td data-label="Device"><b>@d.device_id</b></td>
+        <td data-label="Place">@d.site_name<br><span class="muted small">@d.site_code</span></td>
+        <td data-label="Status">
+          @if (d.status == "active") { <span class="badge b-ok">On</span> }
+          else { <span class="badge b-off">Off</span><br><span class="muted small">@Model.Local(d.revoked_utc) · @d.revoked_by</span> }
+          @if (d.status == "active" && d.expires_utc <= Model.Now) { <span class="badge b-err">Expired</span> }
+        </td>
+        <td data-label="Last used">@Model.Local(d.last_seen_utc)</td>
+        <td data-label="Version">@d.app_version</td>
+        <td data-label="Set up">@Model.Local(d.activated_utc)<br><span class="muted small">@d.activated_by</span></td>
+        <td data-label="Works until">@Model.Local(d.expires_utc)</td>
+        <td data-label="">
+          @if (d.status == "active") { <a class="sbtn danger" href="/admin/devices?off=@d.device_id">⛔ Turn off</a> }
+          else
+          {
+            <form method="post" asp-page-handler="on"><input type="hidden" name="id" value="@d.device_id"><button class="sbtn dark" type="submit">↩ Turn on again</button></form>
+          }
+        </td>
+      </tr>
+    }
+    @if (Model.List.Count == 0) { <tr><td colspan="8" class="muted">No devices match. Set up a device on 📱 Set up a device.</td></tr> }
+    </tbody>
+  </table></div>
+}

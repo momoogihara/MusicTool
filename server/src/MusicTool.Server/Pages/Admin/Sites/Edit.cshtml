@@ -1,0 +1,33 @@
+@page
+@model MusicTool.Server.Pages.Admin.Sites.EditModel
+@using MusicTool.Server.Admin
+@{ ViewData["Title"] = Model.IsNew ? "Add a place" : "Edit a place"; }
+<h1>@(Model.IsNew ? "➕ Add a place" : "✏️ Edit a place")</h1>
+<p class="lead">@(Model.IsNew
+    ? (Model.IsAdmin ? "The code is made for you from the type and the state." : "CASIO will check the details later. You can set up the device right after saving.")
+    : $"Code {Model.Code} (cannot be changed).")</p>
+<form method="post" class="card" data-confirm="@(Model.IsNew ? "Add this place?" : "Save the changes to this place?")">
+  <input type="hidden" asp-for="Code">
+  <input type="hidden" asp-for="From">
+  <label for="t">Type</label>
+  <select id="t" asp-for="Input.Type" required><option value="">Choose…</option>
+    @foreach (var (v, t) in India.TypeLabel) { <option value="@v">@t</option> }</select>
+  <label for="n">Name of the place</label>
+  <input type="text" id="n" asp-for="Input.Name" maxlength="120" required placeholder="e.g. Delhi Public School, R.K. Puram">
+  <label for="st">State</label>
+  <select id="st" asp-for="Input.State" required><option value="">Choose…</option>
+    @foreach (var s in India.States) { <option>@s.Name</option> }</select>
+  <label for="c">City</label>
+  <input type="text" id="c" asp-for="Input.City" maxlength="80" placeholder="e.g. New Delhi">
+  <label for="a">Area (dealers)</label>
+  <select id="a" asp-for="Input.Area"><option value="">—</option>
+    @foreach (var a in India.Areas) { <option>@a</option> }</select>
+  @if (!Model.IsNew)
+  {
+    <label for="on">On / off</label>
+    <select id="on" asp-for="Input.Active"><option value="true">On — shown in the lists</option><option value="false">Off — hidden (data is kept)</option></select>
+  }
+  @if (Model.Error is not null) { <div class="msg err" role="alert">⚠️ @Model.Error</div> }
+  <button type="submit" class="btn">💾 Save</button>
+  <a class="btn sub" href="@(Model.From == "activate" || !Model.IsAdmin ? "/admin/activate" : "/admin/sites")">Cancel</a>
+</form>

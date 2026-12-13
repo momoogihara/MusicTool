@@ -1,0 +1,52 @@
+@page
+@model MusicTool.Server.Pages.Admin.SitesModel
+@using MusicTool.Server.Admin
+@{ ViewData["Title"] = "Places"; ViewData["Wide"] = true; }
+<h1>📍 Places</h1>
+<p class="lead">New places from devices and Sales are “To check”. Check the details, then Approve. Places are never deleted: turn them off instead.</p>
+<form method="get" class="filters">
+  <div><label for="type">Type</label><select id="type" name="type"><option value="">All</option>
+    @foreach (var (v, t) in India.TypeLabel) { <option value="@v" selected="@(Model.Type == v)">@t</option> }</select></div>
+  <div><label for="state">State</label><select id="state" name="state"><option value="">All</option>
+    @foreach (var s in India.States) { <option selected="@(Model.State == s.Name)">@s.Name</option> }</select></div>
+  <div><label for="status">Check</label><select id="status" name="status"><option value="">All</option>
+    <option value="needs_review" selected="@(Model.Status == "needs_review")">To check</option><option value="confirmed" selected="@(Model.Status == "confirmed")">Checked</option></select></div>
+  <div><label for="active">On / off</label><select id="active" name="active"><option value="">All</option>
+    <option value="1" selected="@(Model.Active == "1")">On</option><option value="0" selected="@(Model.Active == "0")">Off</option></select></div>
+  <button class="btn" type="submit">🔍 Show</button>
+</form>
+<div class="row">
+  <a class="sbtn dark" href="/admin/sites/edit">➕ Add a place</a>
+  <a class="sbtn" href="/admin/sites?handler=csv&amp;type=@Model.Type&amp;state=@Model.State&amp;status=@Model.Status&amp;active=@Model.Active">⬇ CSV</a>
+  <a class="sbtn" href="/admin/sites/import">⬆ Import CSV</a>
+  <span class="muted small">@Model.List.Count places</span>
+</div>
+<div class="tbl"><table class="cards">
+  <thead><tr><th>Place</th><th>Type</th><th>City / State</th><th>Area</th><th class="n">Devices</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  @foreach (var s in Model.List)
+  {
+    <tr>
+      <td data-label="Place"><b>@s.site_name</b><br><span class="muted small">@s.site_code</span></td>
+      <td data-label="Type">@India.TypeLabel.GetValueOrDefault(s.site_type, s.site_type)</td>
+      <td data-label="City">@s.city<br><span class="muted small">@s.state</span></td>
+      <td data-label="Area">@s.area</td>
+      <td class="n" data-label="Devices">@s.devices</td>
+      <td data-label="Status">
+        @if (s.status == "needs_review") { <span class="badge b-warn">To check</span> } else { <span class="badge b-ok">Checked</span> }
+        @if (!s.active) { <span class="badge b-off">Off</span> }
+      </td>
+      <td data-label="">
+        <a class="sbtn" href="/admin/sites/edit?code=@s.site_code">✏️ Edit</a>
+        @if (s.status == "needs_review")
+        {
+          <form method="post" asp-page-handler="approve" data-confirm="Approve @s.site_name? It will be shown in the lists of places.">
+            <input type="hidden" name="code" value="@s.site_code"><button class="sbtn dark" type="submit">✅ Approve</button>
+          </form>
+        }
+      </td>
+    </tr>
+  }
+  @if (Model.List.Count == 0) { <tr><td colspan="7" class="muted">No places match. Change the filters.</td></tr> }
+  </tbody>
+</table></div>

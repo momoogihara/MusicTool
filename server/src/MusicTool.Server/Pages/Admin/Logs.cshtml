@@ -1,0 +1,41 @@
+@page
+@model MusicTool.Server.Pages.Admin.LogsModel
+@{ ViewData["Title"] = "Logs"; ViewData["Wide"] = true; }
+<h1>📜 Logs</h1>
+<p class="lead">Who did what, when and from where. Times are India time. Devices are used by children, so their IP is never kept.</p>
+<form method="get" class="filters">
+  <div><label for="from">From</label><input type="date" id="from" name="from" value="@Model.From.ToString("yyyy-MM-dd")"></div>
+  <div><label for="to">To</label><input type="date" id="to" name="to" value="@Model.To.ToString("yyyy-MM-dd")"></div>
+  <div><label for="act">What</label><select id="act" name="act"><option value="">All</option>
+    @foreach (var a in Model.Actions) { <option selected="@(Model.Act == a)">@a</option> }</select></div>
+  <div><label for="res">Result</label><select id="res" name="res"><option value="">All</option>
+    <option value="success" selected="@(Model.Res == "success")">✅ Success</option><option value="failed" selected="@(Model.Res == "failed")">⚠️ Failed</option></select></div>
+  <div><label for="who">Who (device or account)</label><input type="text" id="who" name="who" value="@Model.Who" maxlength="120" placeholder="e.g. d-7f3a9c or rahul"></div>
+  <button class="btn" type="submit">🔍 Show</button>
+</form>
+<div class="row">
+  <a class="sbtn" href="@Model.Link(handler: "csv")">⬇ CSV (all matching rows)</a>
+  <span class="muted small">Page @Model.Pg · @Model.List.Count rows on this page</span>
+  @if (Model.Pg > 1) { <a class="sbtn" href="@Model.Link(Model.Pg - 1)">← Newer</a> }
+  @if (Model.More) { <a class="sbtn" href="@Model.Link(Model.Pg + 1)">Older →</a> }
+</div>
+<div class="tbl"><table>
+  <thead><tr><th>India time</th><th>Who</th><th>From</th><th>Where</th><th>What</th><th>Target</th><th>Details</th><th>Result</th><th class="n">ms</th></tr></thead>
+  <tbody>
+  @foreach (var l in Model.List)
+  {
+    <tr>
+      <td>@l.ts_local.ToString("d MMM, HH:mm:ss")</td>
+      <td>@l.actor_id<br><span class="muted small">@l.actor_role</span></td>
+      <td>@(l.ip ?? "—")</td>
+      <td>@l.place</td>
+      <td>@l.action</td>
+      <td>@l.target</td>
+      <td class="small">@l.change_detail@(l.error is null ? "" : (l.change_detail is null ? "" : " · ") + l.error)</td>
+      <td>@if (l.result == "success") { <span class="badge b-ok">✅</span> } else { <span class="badge b-err">⚠️ failed</span> }</td>
+      <td class="n">@l.ms</td>
+    </tr>
+  }
+  @if (Model.List.Count == 0) { <tr><td colspan="9" class="muted">Nothing found. Change the dates or filters.</td></tr> }
+  </tbody>
+</table></div>

@@ -1,0 +1,21 @@
+@page
+@model MusicTool.Server.Pages.Admin.SummaryModel
+@using MusicTool.Server.Admin
+@{ ViewData["Title"] = "Totals"; }
+<h1>📊 Totals</h1>
+<p class="lead">Daily totals from all devices, with the place details. The CSV opens in Excel. (Power BI reads the same data from the database view v_summary.)</p>
+<form method="get" class="card">
+  <label for="from">From</label><input type="date" id="from" name="from" value="@Model.From.ToString("yyyy-MM-dd")">
+  <label for="to">To</label><input type="date" id="to" name="to" value="@Model.To.ToString("yyyy-MM-dd")">
+  <label for="type">Type of place</label>
+  <select id="type" name="type"><option value="">All</option>
+    @foreach (var (v, t) in India.TypeLabel) { <option value="@v" selected="@(Model.Type == v)">@t</option> }</select>
+  <button class="btn sub" type="submit">🔍 Show numbers</button>
+</form>
+<div class="tiles">
+  <div class="tile"><div class="n">@Model.Plays</div><div class="l">🎮 Plays</div></div>
+  <div class="tile"><div class="n">@Model.Places</div><div class="l">📍 Places</div></div>
+  <div class="tile"><div class="n">@Model.Devices</div><div class="l">💻 Devices</div></div>
+  <div class="tile"><div class="n">@Model.Rows</div><div class="l">Rows in the CSV</div></div>
+</div>
+<a class="btn" href="/admin/summary?handler=csv&amp;from=@Model.From.ToString("yyyy-MM-dd")&amp;to=@Model.To.ToString("yyyy-MM-dd")&amp;type=@Model.Type">⬇ Download CSV</a>

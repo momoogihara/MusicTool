@@ -4,6 +4,7 @@
     ViewData["Title"] = "Set up a device";
     var nonce = HttpContext.Items["csp-nonce"] as string;
     var types = new[] { ("school", "🏫 School"), ("dealer", "🏬 Dealer"), ("event", "🎪 Event") };
+    var pre = Model.Sites.FirstOrDefault(s => s.site_code == Model.SiteCode)?.site_type;
 }
 <h1>📱 Set up a device</h1>
 <p class="lead">Choose the place, then show the QR to the device camera. The QR works once and stops after @Model.Hours hours.</p>
@@ -27,7 +28,7 @@ else
     <label for="type">1. Type of place</label>
     <select id="type">
       <option value="">Choose…</option>
-      @foreach (var (v, t) in types) { <option value="@v">@t</option> }
+      @foreach (var (v, t) in types) { <option value="@v" selected="@(pre == v)">@t</option> }
     </select>
     <label for="site">2. Place</label>
     <select id="site" name="SiteCode" required>
@@ -44,7 +45,7 @@ else
     </select>
     @if (Model.Error is not null) { <div class="msg err" role="alert">⚠️ @Model.Error</div> }
     <button type="submit" class="btn">🔳 Make QR</button>
-    <p class="note">Can't find the place? Ask the MusicTool admin to add it.</p>
+    <p class="note">Can't find the place? <a href="/admin/sites/edit?from=activate">➕ Add a new place</a></p>
   </form>
 }
 

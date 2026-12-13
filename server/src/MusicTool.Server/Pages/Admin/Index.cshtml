@@ -1,6 +1,25 @@
 @page
-@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = AdminAuth.SalesPolicy)]
-@{
-    // the Home page with numbers comes in step 5; until then the only page is "Set up a device"
-    Response.Redirect("/admin/activate");
-}
+@model MusicTool.Server.Pages.Admin.HomeModel
+@{ ViewData["Title"] = "Home"; }
+<h1>🏠 Home</h1>
+<p class="lead">Today in India: @Model.Today.ToString("d MMM yyyy")</p>
+<div class="tiles">
+  <div class="tile"><div class="n">@Model.N.PlaysToday</div><div class="l">🎮 Plays today (sent so far)</div></div>
+  <div class="tile"><div class="n">@Model.N.ActiveDevices</div><div class="l">💻 Devices on</div></div>
+  <div class="tile"><div class="n">@Model.N.SeenToday</div><div class="l">📶 Devices seen today</div></div>
+  <div class="tile"><div class="n">@Model.N.PlacesToCheck</div><div class="l">📍 Places to check</div></div>
+</div>
+<div class="grid2">
+  <a class="btn" href="/admin/activate">📱 Set up a device</a>
+  @if (Model.IsAdmin)
+  {
+    <a class="btn sub" href="/admin/sites?status=needs_review">📍 Check new places (@Model.N.PlacesToCheck)</a>
+    <a class="btn sub" href="/admin/devices">💻 Devices</a>
+    <a class="btn sub" href="/admin/summary">📊 Totals (CSV)</a>
+    <a class="btn sub" href="/admin/logs">📜 Logs</a>
+  }
+  else
+  {
+    <a class="btn sub" href="/admin/sites/edit">➕ Add a new place</a>
+  }
+</div>

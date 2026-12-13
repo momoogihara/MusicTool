@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using MusicTool.Server.Admin;
 using MusicTool.Server.Data;
 using MusicTool.Server.Security;
 using QRCoder;
@@ -13,10 +14,12 @@ namespace MusicTool.Server.Pages.Admin;
 /// The code is NOT saved anywhere (S12); op_log keeps who made a QR for which place, with 8 characters of its nonce.
 /// </summary>
 [Authorize(Policy = AdminAuth.SalesPolicy)]
-public sealed class ActivateModel(SiteStore sites, ActivationCode codes, OpLog log, MusicToolOptions opts, TimeProvider clock, TimeZoneInfo zone) : PageModel
+public sealed class ActivateModel(SiteStore sites, ActivationCode codes, OpLog log, MusicToolOptions opts, TimeProvider clock, TimeZoneInfo zone) : AdminPage(log)
 {
+    protected override string Place => "Admin/Activate";
     public IReadOnlyList<SiteInfo> Sites { get; private set; } = [];
     [BindProperty] public string? SiteCode { get; set; }
+    [BindProperty(SupportsGet = true, Name = "site")] public string? Preselect { get; set; }   // after "Add a new place"
     public string? Error { get; private set; }
     public Result? Made { get; private set; }
     public int Hours => opts.ActivationCodeHours;
@@ -25,20 +28,19 @@ public sealed class ActivateModel(SiteStore sites, ActivationCode codes, OpLog l
 
     public async Task OnGetAsync()
     {
-        var sw = Stopwatch.StartNew();
         Sites = await sites.ActiveAsync();
-        await log.WriteAsync(Entry("view", "success") with { Change = Sites.Count + " places listed", Ms = (int)sw.ElapsedMilliseconds });
+        SiteCode = Preselect;
+        await LogAsync("view", "success", change: Sites.Count + " places listed");
     }
 
     public async Task<IActionResult> OnPostAsync()
     {
-        var sw = Stopwatch.StartNew();
         Sites = await sites.ActiveAsync();
         var site = Sites.FirstOrDefault(x => x.site_code == SiteCode);   // only active places can get a QR
         if (site is null)
         {
             Error = "Choose the place from the list.";
-            await log.WriteAsync(Entry("activate_qr", "failed") with { Target = SiteCode, Error = "no place or place not active", Ms = (int)sw.ElapsedMilliseconds });
+            await LogAsync("activate_qr", "failed", SiteCode, error: "no place or place not active");
             return Page();
         }
 
@@ -50,17 +52,10 @@ public sealed class ActivateModel(SiteStore sites, ActivationCode codes, OpLog l
         var wa = "https://wa.me/?text=" + Uri.EscapeDataString($"CASIO Game Zone set-up for {site.site_name}. Open this link on the device (works once, until {until}):\n{url}");
         Made = new Result(site, url, png, until, wa);
 
-        await log.WriteAsync(Entry("activate_qr", "success") with
-            { Target = site.site_code, Change = $"QR {p.NonceForLog} made, works until {p.Expires:yyyy-MM-dd HH:mm}Z", Ms = (int)sw.ElapsedMilliseconds });   // never the whole code
+        await LogAsync("activate_qr", "success", site.site_code, $"QR {p.NonceForLog} made, works until {p.Expires:yyyy-MM-dd HH:mm}Z");   // never the whole code
         // the page shows a live code: do not let a browser or proxy keep a copy
         Response.Headers.CacheControl = "no-store";
         return Page();
     }
 
-    private OpEntry Entry(string action, string result) =>
-        new("staff", AdminAuth.Account(User), AdminAuth.Role(User), "Admin/Activate", action, result)
-        {
-            Ip = HttpContext.Connection.RemoteIpAddress?.ToString(),
-            Client = Request.Headers.UserAgent.ToString() is { Length: > 0 } ua ? ua : null
-        };
 }

@@ -1,0 +1,50 @@
+@page
+@model MusicTool.Server.Pages.Admin.Sites.ImportModel
+@{ ViewData["Title"] = "Import places"; ViewData["Wide"] = true; }
+<h1>⬆ Import places (CSV)</h1>
+<p class="lead">Use the file from ⬇ CSV on the Places page: change it in Excel, save it as CSV, then upload it here. You see what will change before anything is saved. Places are never deleted.</p>
+@if (Model.Rows is null)
+{
+  <form method="post" enctype="multipart/form-data" asp-page-handler="preview" class="card">
+    <label for="f">CSV file (columns: site_code, site_type, site_name, city, state, area, active, status)</label>
+    <input type="file" id="f" name="file" accept=".csv,text/csv" required>
+    @if (Model.Error is not null) { <div class="msg err" role="alert">⚠️ @Model.Error</div> }
+    <button class="btn" type="submit">🔍 Check the file</button>
+    <a class="btn sub" href="/admin/sites">Cancel</a>
+  </form>
+}
+else
+{
+  <div class="tiles">
+    <div class="tile"><div class="n">@Model.Count("new")</div><div class="l">➕ New</div></div>
+    <div class="tile"><div class="n">@Model.Count("change")</div><div class="l">✏️ Changed</div></div>
+    <div class="tile"><div class="n">@Model.Count("same")</div><div class="l">No change</div></div>
+    <div class="tile"><div class="n">@Model.Count("error")</div><div class="l">⚠️ Problems</div></div>
+  </div>
+  @if (Model.Count("error") > 0)
+  {
+    <div class="msg err" role="alert">⚠️ Nothing can be saved while the file has problems. Fix the rows marked ⚠️ in Excel, then upload again.</div>
+  }
+  else if (Model.Count("new") + Model.Count("change") > 0)
+  {
+    <form method="post" asp-page-handler="apply" data-confirm="Save @(Model.Count("new")) new and @(Model.Count("change")) changed places?">
+      <textarea name="text" class="hidden">@Model.Text</textarea>
+      <button class="btn" type="submit">💾 Save @(Model.Count("new") + Model.Count("change")) places</button>
+    </form>
+  }
+  else
+  {
+    <div class="msg ok">Nothing to change: the file is the same as the list.</div>
+  }
+  <a class="btn sub" href="/admin/sites/import">↩ Choose another file</a>
+  <div class="tbl"><table>
+    <thead><tr><th class="n">Line</th><th>Code</th><th>Name</th><th>What happens</th></tr></thead>
+    <tbody>
+    @foreach (var r in Model.Rows.Where(x => x.Kind != "same"))
+    {
+      <tr><td class="n">@r.Line</td><td>@r.Code</td><td>@r.Name</td>
+        <td>@(r.Kind switch { "new" => "➕ New place", "change" => "✏️ " + r.Note, _ => "⚠️ " + r.Note })</td></tr>
+    }
+    </tbody>
+  </table></div>
+}

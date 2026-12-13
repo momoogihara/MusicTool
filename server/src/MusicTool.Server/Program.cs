@@ -29,6 +29,8 @@ builder.Services.AddSingleton(codes);
 builder.Services.AddSingleton<SiteStore>();
 builder.Services.AddSingleton<DeviceStore>();
 builder.Services.AddSingleton<SummaryStore>();
+builder.Services.AddSingleton<AdminQueries>();
+builder.Services.Configure<Microsoft.AspNetCore.Routing.RouteOptions>(o => o.LowercaseUrls = true);   // /admin/sites, not /Admin/Sites
 builder.Services.AddSingleton<OpLog>();
 builder.Services.AddSingleton(sp => new PinGuard(opts.Security.StaffPin, sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton<LegacyApi>();
