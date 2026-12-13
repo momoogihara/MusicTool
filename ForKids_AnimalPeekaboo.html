@@ -398,6 +398,8 @@
 
   <div id="toast" class="hidden"></div>
 
+  <script src="config.js"></script>
+  <script src="casio-data.js"></script>
   <script src="survey.js"></script>
   <script>
     /* ===== Hand-drawn style animal illustrations (SVG, viewBox 0 0 100 100) ===== */
@@ -740,6 +742,11 @@
     const K = { cfg: 'peekaboo.settings', log: 'peekaboo.log', hist: 'peekaboo.history', queue: 'peekaboo.queue', nicks: 'peekaboo.nicks', pref: 'peekaboo.pref' };
     // device / URL / key are set in Game Zone → ⚙ Staff settings (shared by both games). Old "Booth-1" names read as "device-1".
     const cfg = () => { const c = store.get(K.cfg, { device: 'device-1', url: '', key: '' }); c.device = String(c.device || 'device-1').replace(/^booth-(\d)$/i, 'device-$1'); return c; };
+    /* Company version (SPEC_unified_mode.md): switches are in config.js.
+       features.nickname = false → no nickname, no server ranking: each play gets an animal name ("🐼 Panda 03"),
+       the ranking is this device only, and only daily totals are sent (casio-data.js). The old code stays for nickname = true. */
+    const D = window.CasioData, F = D.F, TOPN = Number(D.CFG.rankingTopN) || 3;
+    let lastName = '';   // display name of the play that just ended (highlighted in the ranking)
     const todayStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
     /* ---------- Operation log: JSON Lines on this device (the sheet keeps its own server log).
@@ -747,7 +754,7 @@
     function oplog(action, target, result, detail, ms) {
       try {
         const now = new Date();
-        const row = { ts_utc: now.toISOString(), ts_local: now.toLocaleString(), device: cfg().device, page: 'peekaboo', action, target: target || '', result: result || 'success', detail: detail || '', ms: ms || 0, ua: navigator.userAgent.slice(0, 80) };
+        const row = { ts_utc: now.toISOString(), ts_local: now.toLocaleString(), device: D.deviceId(), site: D.siteCode(), page: 'peekaboo', action, target: target || '', result: result || 'success', detail: detail || '', ms: ms || 0, ua: navigator.userAgent.slice(0, 80) };
         store.set(K.log, store.get(K.log, []).concat(JSON.stringify(row)).slice(-500));
       } catch (e) { /* ignore */ }
     }
@@ -813,6 +820,7 @@
     const cleanNick = v => v.replace(/[\r\n\t<>]/g, '').replace(/^[=+\-@]+/, '').trim().slice(0, 10);
     $('nick').addEventListener('input', () => { $('nick-err').textContent = ''; });
     function readNick() {
+      if (!F.nickname) return 'Player';   // the real display name is given when the game ends
       const n = cleanNick($('nick').value);
       if (!n) { $('nick-err').textContent = 'Type a nickname first (up to 10 letters).'; $('nick').focus(); return ''; }
       return n;
@@ -837,6 +845,10 @@
     }
     async function loadRanking() {
       const c = cfg(), lv = rankLevel;
+      if (!F.serverRanking || !F.nickname) {
+        setNet('', `This device · today · top ${TOPN}`);
+        drawRank(D.ranking('peekaboo', lv).slice(0, TOPN).map(p => ({ nickname: p.name, score: p.score })), lastName); return;
+      }
       if (!c.url) { setNet('', 'This device only (online ranking not set up)'); drawRank(localRanking(lv), pref.nick); return; }
       const t0 = performance.now();
       try {
@@ -866,7 +878,7 @@
     // send every waiting score; returns the sheet's answer for `wantId` (if any)
     let flushing = false;
     async function flushQueue(wantId) {
-      if (flushing || !cfg().url) return null;
+      if (flushing || !cfg().url || !F.nickname) return null;   // company version: no per-play sending
       flushing = true; let answer = null;
       try {
         for (const play of store.get(K.queue, [])) {
@@ -930,7 +942,7 @@
        "Try again" by the same player does not ask again. The PDF is TnC_GameZone.pdf next to this page. */
     let tcNick = '';                                  // nickname of the player who last started with the box ticked
     function syncTC() {
-      const ok = $('tc-ok').checked;
+      const ok = !F.terms || $('tc-ok').checked;
       $('tc-line').classList.toggle('on', ok);
       $('tc-need').textContent = ok ? '' : 'Tick the box above to start.';
       if (!checking) $('start').disabled = !ok;
@@ -943,13 +955,14 @@
     setTimeout(syncTC, 0);   // Start is grey until the box is ticked
     async function startFromHome() {
       if (checking) return;
-      if (!$('tc-ok').checked) { syncTC(); $('tc-line').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }   // T&C first
+      if (F.terms && !$('tc-ok').checked) { syncTC(); $('tc-line').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }   // T&C first
+      if (!F.nickname) return startGame();
       const nick = readNick(); if (!nick) return;
       $('nick-dup').classList.add('hidden');
       if (nick.toLowerCase() !== nickOK.toLowerCase()) {
         checking = true; $('start').disabled = true; $('start').textContent = 'Checking name…';
         const taken = await nickTaken(nick);
-        checking = false; $('start').disabled = !$('tc-ok').checked; $('start').textContent = '▶ Start';
+        checking = false; $('start').disabled = F.terms && !$('tc-ok').checked; $('start').textContent = '▶ Start';
         if (taken) { oplog('check_nick', nick, 'failed', 'already used today'); showDup(nick); return; }
       }
       startGame();
@@ -1124,9 +1137,14 @@
       const play = { id: (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)), ts: new Date().toISOString(), date: todayStr(),
         device: cfg().device, game: 'peekaboo', nickname: G.nick, level: G.levelId, variant: G.levelId === 'beginner' ? pref.variant : '', score: G.score, rankLetter: /★/.test(grade) ? (grade.match(/★/g) || []).length + '★' : grade,
         cleared: G.cleared, maxCombo: G.maxCombo, accuracy: acc, input, userAgent: navigator.userAgent.slice(0, 120) };
-      const hist = store.get(K.hist, []).filter(h => Date.now() - new Date(h.ts).getTime() < 365 * 864e5);   // keep 1 year
-      store.set(K.hist, hist.concat(play));
-      store.set(K.queue, store.get(K.queue, []).concat(play));
+      // company version: saved on this device only (no nickname); CASIO gets the daily totals later
+      const rec = F.nickname ? null : D.addPlay('peekaboo', { level: G.levelId, song: '', score: G.score, clear: G.cleared > 0, acc: G.presses ? G.hits / G.presses : null });
+      if (rec) { G.nick = rec.name; lastName = rec.name; }
+      else {
+        const hist = store.get(K.hist, []).filter(h => Date.now() - new Date(h.ts).getTime() < 365 * 864e5);   // keep 1 year
+        store.set(K.hist, hist.concat(play));
+        store.set(K.queue, store.get(K.queue, []).concat(play));
+      }
       oplog('finish_game', G.levelId, 'success', `${G.nick} ${G.score} pts, ${G.cleared} tunes, acc ${acc}%`, Date.now() - G.startedAt);
 
       $('r-eyebrow').textContent = `${L.name.toUpperCase()} · RESULT`;
@@ -1143,6 +1161,11 @@
       igHide();
       show('result');
       if (G.score > 0) burst(innerWidth / 2, innerHeight * .3, PITCH_COLORS, 60);
+      if (rec) {
+        you.className = 'you';
+        you.textContent = rec.saved ? `🏆 You are #${rec.rank} today! (${L.name})` : 'Your score could not be saved on this device. Please tell CASIO staff.';
+        lockResult(false); shownPlay = rec.id; return;
+      }
 
       // rank: from the shared sheet when possible, otherwise this device only
       // Play again / Change are grey while the ranking is checked (max RANK_WAIT_MS), so nobody skips the Instagram box by accident.
@@ -1160,7 +1183,7 @@
         if (r && r.ok) { you.textContent = `🏆 You are #${r.rank} of ${r.total} today (${L.name})` + (r.best > play.score ? ` · your best is ${r.best.toLocaleString()}` : '');
           // Instagram box: only top 3, and only when THIS play is the player's best (the ID is saved on this play's row)
           // 2026-12-01: top-3 Instagram ID box turned OFF for now. To turn it back on, remove the "//" on the next line.
-          if (G.score > 0 && r.rank >= 1 && r.rank <= 3 && !(r.best > play.score)) igShow(play);
+          if (F.instagramPost && G.score > 0 && r.rank >= 1 && r.rank <= 3 && !(r.best > play.score)) igShow(play);
           if (late) oplog('read_rank', G.levelId, 'success', 'late answer #' + r.rank, Math.round(performance.now() - t0));
         } else {
           const list = localRanking(G.levelId), me = list.findIndex(p => p.nickname === G.nick) + 1;
@@ -1205,7 +1228,7 @@
     let lastWarm = 0;
     function warmUp(why) {
       const c = cfg();
-      if (!c.url || navigator.onLine === false || document.hidden || Date.now() - lastWarm < 60000) return;
+      if (!F.nickname || !c.url || navigator.onLine === false || document.hidden || Date.now() - lastWarm < 60000) return;
       lastWarm = Date.now(); const t0 = performance.now();
       fetch(c.url + '?action=ping').then(r => r.json())
         .then(() => oplog('warm_up', why, 'success', '', Math.round(performance.now() - t0)))
@@ -1281,7 +1304,19 @@
 
     /* ---------- boot ---------- */
     $('nick').value = pref.nick;
-    $('device-label').textContent = 'DEVICE · ' + cfg().device;
+    $('device-label').textContent = 'DEVICE · ' + D.deviceId() + (D.site() ? ' · ' + D.site().site_name : '');
+    // company version: no nickname step, no T&C tick box (features in config.js)
+    if (!F.nickname) {
+      const steps = document.querySelectorAll('#home .step-label');
+      steps[0].remove(); ['nick', 'nick-err', 'nick-dup'].forEach(id => $(id).classList.add('hidden'));
+      steps[1].querySelector('b').textContent = '1';
+      $('home-btn').textContent = '🏠 Change level';
+      const pts = document.querySelector('#howto .pts');
+      if (pts) pts.innerHTML = pts.innerHTML.replace(/Ranking:.*$/, `Ranking: today’s top ${TOPN} on this device, per level. You get an animal name like 🐼 Panda 03.`);
+    }
+    if (!F.terms) { document.querySelector('#home .tc-row').classList.add('hidden'); $('tc-need').classList.add('hidden'); }
+    D.guard('peekaboo');   // no site yet → "Ask CASIO staff" (features.unsetSite)
+    D.autoSend(oplog); addEventListener('online', () => D.autoSend(oplog));
     renderLevels(); renderRecent(); renderTabs(); startRankRefresh(); flushQueue();
     oplog('open_page', 'home', 'success');
     warmUp('page open');
@@ -1291,7 +1326,7 @@
     QuickSurvey.follow($('ig'));   // big Instagram follow block, above the result buttons (hidden while the top-3 form is open)
     // group Instagram form, follow block, animal album and song line (they are next to each other already, so portrait order is unchanged)
     (() => { const side = document.createElement('div'); side.className = 'r-side'; $('ig').before(side);
-      ['ig', null, 'r-album-label', 'r-album', 'r-song'].forEach(id => side.appendChild(id ? $(id) : document.querySelector('.ig-follow'))); })();
+      ['ig', null, 'r-album-label', 'r-album', 'r-song'].forEach(id => { const el = id ? $(id) : document.querySelector('.ig-follow'); if (el) side.appendChild(el); }); })();
   </script>
 </body>
 </html>

@@ -64,11 +64,16 @@
   function close() { if (ov) ov.classList.add('hidden'); }
   // "Follow @casiomusic_in" block with its QR (scan with the phone — tapping on the shared iPad would not help the guest)
   const INSTA = { handle: 'casiomusic_in', qr: 'img/instagram_qr.png' };
+  // company version (config.js): followQR = false → no block; instagramPost = false → no "winners are posted" promise
+  const FEAT = (window.APP_CONFIG && window.APP_CONFIG.features) || {};
   function follow(parent) {
+    if (FEAT.followQR === false) return null;
     ensure();
+    const line = FEAT.instagramPost === false ? 'Music news, events and fun from CASIO! Scan with your phone camera.'
+      : "Today's #1 players are posted every hour! Scan with your phone camera.";
     const d = document.createElement('div'); d.className = 'ig-follow';
     d.innerHTML = `<img src="${INSTA.qr}" alt="QR code for CASIO Music India on Instagram"><div><div class="t1">Follow <b>@${INSTA.handle}</b></div>
-      <div class="t2">Today's #1 players are posted every hour! Scan with your phone camera.</div></div>`;
+      <div class="t2">${line}</div></div>`;
     parent.insertAdjacentElement('afterend', d); return d;   // placed right after the top-3 Instagram form
   }
   function button(parent, where) {

@@ -35,6 +35,20 @@
  *   Now: if the player said OK on ANY play today in that game, the card uses it (the newest OK wins).
  *   "unconsent" also finds that ID when the best row itself has none.
  *
+ * v5 (2027-01): company version — no personal data (see SPEC_unified_mode.md).
+ *   The games no longer send one row per play with a nickname. They send DAILY TOTALS only:
+ *   - POST action "summary" (key needed): rows of §4 (date, device_id, site_code, game, level, song, time_band,
+ *     plays, clears, avg_score, max_score, avg_accuracy, app_version, sent_at) → "summary" sheet.
+ *     Same date + device_id + site_code + game + level + song + time_band again → the row is OVERWRITTEN
+ *     (a re-send never doubles the numbers). Unknown values are refused with an error.
+ *   - POST action "sites" (key needed): the active places from the "sites" sheet (for the Staff settings drop-down).
+ *   - POST action "site_request" (key needed): "Not in the list" → a new row in "sites" with status needs_review.
+ *   - POST action "pin" (key needed): checks the Staff PIN. The PIN is a separate Script property (STAFF_PIN),
+ *     never the same as KEY. 5 wrong tries → that device waits 10 minutes.
+ *   Old actions (add / insta / winners / posted / unconsent / nick / ranking) stay, but the company pages do not call them.
+ *   Setup for v5: Script properties → add STAFF_PIN (4–8 digits, different from KEY) → run "setup" once
+ *   (creates "summary" and "sites") → fill "sites" → Deploy → Manage deployments → Edit → New version.
+ *
  * Setup (once):
  *   1. Create a new Google Sheet → Extensions → Apps Script → paste this file.
  *   2. Project Settings → Script properties → add  KEY = <any secret word, e.g. 8+ letters>.
@@ -65,11 +79,21 @@ const PLAY_HEAD = ['id', 'ts_utc', 'ts_local', 'date', 'device', 'nickname', 'le
 const game_ = g => (GAMES.indexOf(g) >= 0 ? g : 'peekaboo');
 const LOG_HEAD = ['ts_utc', 'ts_local', 'action', 'device', 'target', 'result', 'detail', 'ms'];
 const POST_HEAD = ['ts_utc', 'ts_local', 'date', 'game', 'level', 'nickname', 'score', 'insta', 'play_id', 'staff'];
+// v5: daily totals (no personal data) and the list of places
+const SUM_HEAD = ['date', 'device_id', 'site_code', 'game', 'level', 'song', 'time_band', 'plays', 'clears', 'avg_score', 'max_score',
+                  'avg_accuracy', 'app_version', 'sent_at', 'received_utc'];
+const SUM_KEY = ['date', 'device_id', 'site_code', 'game', 'level', 'song', 'time_band'];
+const SITE_HEAD = ['site_code', 'site_type', 'site_name', 'city', 'state', 'area', 'active', 'status'];
+const SITE_TYPES = ['school', 'dealer', 'event'];
+const SUMMARY_MAX_DAYS = 31;   // a device offline longer than this cannot send that day any more
+const PIN_MAX_TRIES = 5, PIN_LOCK_SEC = 600;
 
 function setup() {
   sheet_('plays', PLAY_HEAD);
   sheet_('log', LOG_HEAD);
   sheet_('posts', POST_HEAD);
+  sheet_('summary', SUM_HEAD).getRange('A:A').setNumberFormat('@');   // keep "2027-01-15" as text
+  sheet_('sites', SITE_HEAD);
 }
 
 /* ---------- GET: ping / ranking ---------- */
@@ -77,7 +101,7 @@ function doGet(e) {
   const t0 = Date.now(), p = (e && e.parameter) || {};
   try {
     // "games" tells new pages that this server understands the game column (v2)
-    if (p.action === 'ping') return json_({ ok: true, time: new Date().toISOString(), version: 4, build: '4.1', games: GAMES });
+    if (p.action === 'ping') return json_({ ok: true, time: new Date().toISOString(), version: 5, build: '5.0', games: GAMES, actions: ['summary', 'sites', 'site_request', 'pin'] });
     // nickname check: answers only yes/no (no scores, no devices)
     if (p.action === 'nick') {
       const n = clean_(p.nickname, 10).toLowerCase(), game = game_(p.game), date = today_(), c = name => PLAY_HEAD.indexOf(name);
@@ -108,7 +132,7 @@ function doPost(e) {
 
   const key = PropertiesService.getScriptProperties().getProperty('KEY');
   if (!key || d.key !== key) {
-    log_('add', d.device, '', 'failed', 'wrong key', Date.now() - t0);
+    log_(d.action || 'add', d.device_id || d.device, '', 'failed', 'wrong key', Date.now() - t0);
     return json_({ ok: false, error: 'wrong key' });
   }
   // staff / follow-up actions (all need the key, checked above)
@@ -117,8 +141,13 @@ function doPost(e) {
     if (d.action === 'winners') { const w = winners_(); log_('winners', d.device, 'staff', 'success', '', Date.now() - t0); return json_(w); }
     if (d.action === 'posted') return posted_(d, t0);
     if (d.action === 'unconsent') return unconsent_(d, t0);
+    // v5 (company version)
+    if (d.action === 'summary') return summary_(d, t0);
+    if (d.action === 'sites') return sites_(d, t0);
+    if (d.action === 'site_request') return siteRequest_(d, t0);
+    if (d.action === 'pin') return pin_(d, t0);
   } catch (err) {
-    log_(d.action, d.device, '', 'failed', String(err), Date.now() - t0);
+    log_(d.action, d.device_id || d.device, '', 'failed', String(err), Date.now() - t0);
     return json_({ ok: false, error: 'server error' });
   }
   const bad = validate_(d);
@@ -256,6 +285,102 @@ function unconsent_(d, t0) {
   log_('unconsent', d.device, clean_(d.game, 10) + ' / ' + clean_(d.level, 12) + ' / ' + clean_(d.nickname, 10), 'success',
        `rows ${rows}, posts ${posts}, by ${clean_(d.staff || '-', 20)}`, Date.now() - t0);   // the Instagram ID itself is not logged
   return json_({ ok: true, rows, posts });
+}
+
+/* ---------- v5: daily totals ---------- */
+function summary_(d, t0) {
+  const dev = clean_(d.device_id, 12), rows = Array.isArray(d.rows) ? d.rows : [];
+  if (!rows.length || rows.length > 500) return json_({ ok: false, error: rows.length ? 'too many rows' : 'no rows' });
+  const codes = {};
+  siteRows_().forEach(r => { codes[String(r[0])] = true; });   // needs_review places count too (their totals are kept)
+  const rejected = [];
+  rows.forEach((r, i) => { const e = checkSummary_(r, codes, dev); if (e) rejected.push({ i, error: e }); });
+  if (rejected.length) {   // nothing is saved → the device keeps its data and can try again
+    log_('summary', dev, '', 'failed', rejected.length + ' bad rows, first: ' + rejected[0].error, Date.now() - t0);
+    return json_({ ok: false, error: 'bad rows: ' + rejected[0].error, rejected: rejected.slice(0, 20) });
+  }
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  let added = 0, updated = 0;
+  try {
+    const sh = sheet_('summary', SUM_HEAD), now = new Date().toISOString(), at = {};
+    if (sh.getLastRow() < 2) sh.getRange('A:A').setNumberFormat('@');
+    if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, SUM_KEY.length).getValues()
+      .forEach((v, i) => { at[[cell_(v[0], 'yyyy-MM-dd')].concat(v.slice(1).map(String)).join('|')] = i + 2; });
+    const fresh = [];
+    rows.forEach(r => {
+      const k = SUM_KEY.map(c => String(r[c] == null ? '' : r[c])).join('|');
+      const vals = [String(r.date), String(r.device_id), String(r.site_code), r.game, r.level, String(r.song || ''), String(r.time_band),
+        Number(r.plays), Number(r.clears), Math.round(Number(r.avg_score)), Math.round(Number(r.max_score)),
+        r.avg_accuracy === '' || r.avg_accuracy == null ? '' : Number(r.avg_accuracy), clean_(r.app_version, 20),
+        playedAt_(r.sent_at).ok ? new Date(r.sent_at).toISOString() : now, now];
+      if (at[k]) { sh.getRange(at[k], 1, 1, SUM_HEAD.length).setValues([vals]); updated++; }
+      else { at[k] = -1; fresh.push(vals); added++; }
+    });
+    if (fresh.length) sh.getRange(sh.getLastRow() + 1, 1, fresh.length, SUM_HEAD.length).setValues(fresh);
+  } finally { lock.releaseLock(); }
+  log_('summary', dev, String(rows[0].site_code), 'success', `${rows.length} rows (${added} new, ${updated} overwritten)`, Date.now() - t0);
+  return json_({ ok: true, saved: rows.length, added, updated });
+}
+// fixed values only — anything else is refused (the sheet must stay clean for Power Query / Power BI)
+function checkSummary_(r, codes, dev) {
+  if (!r || typeof r !== 'object') return 'not a row';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(r.date))) return 'bad date';
+  const day = new Date(r.date + 'T12:00:00'), now = Date.now();
+  if (!isFinite(day.getTime()) || day.getTime() > now + 2 * 864e5 || day.getTime() < now - SUMMARY_MAX_DAYS * 864e5) return 'date out of range';
+  if (!/^d-[0-9a-f]{6}$/.test(String(r.device_id)) || String(r.device_id) !== dev) return 'bad device_id';
+  if (!codes[String(r.site_code)]) return 'unknown site_code';
+  if (GAMES.indexOf(r.game) < 0) return 'unknown game';
+  if (LEVELS.indexOf(r.level) < 0) return 'unknown level';
+  if (!/^[a-z0-9_-]{0,20}$/i.test(String(r.song || '')) || (r.game === 'peekaboo' && r.song)) return 'bad song';
+  const b = /^(\d{2})-(\d{2})$/.exec(String(r.time_band));
+  if (!b || +b[1] >= +b[2] || +b[2] > 24) return 'bad time_band';
+  const n = x => Number(x), isInt = x => Number.isInteger(n(x));
+  if (!isInt(r.plays) || n(r.plays) < 1 || n(r.plays) > 10000) return 'bad plays';
+  if (!isInt(r.clears) || n(r.clears) < 0 || n(r.clears) > n(r.plays)) return 'bad clears';
+  if (!isFinite(n(r.avg_score)) || n(r.avg_score) < 0 || n(r.avg_score) > MAX_SCORE) return 'bad avg_score';
+  if (!isFinite(n(r.max_score)) || n(r.max_score) < n(r.avg_score) || n(r.max_score) > MAX_SCORE) return 'bad max_score';
+  if (r.avg_accuracy !== '' && r.avg_accuracy != null && !(n(r.avg_accuracy) >= 0 && n(r.avg_accuracy) <= 1)) return 'bad avg_accuracy';
+  if (!/^[\w.\-]{1,20}$/.test(String(r.app_version || ''))) return 'bad app_version';
+  return '';
+}
+function siteRows_() {
+  const sh = sheet_('sites', SITE_HEAD);
+  return sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, SITE_HEAD.length).getValues().filter(r => String(r[0]).trim()) : [];
+}
+// active places only (active = TRUE) → Staff settings drop-down
+function sites_(d, t0) {
+  const c = name => SITE_HEAD.indexOf(name);
+  const list = siteRows_().filter(r => r[c('active')] === true || String(r[c('active')]).toUpperCase() === 'TRUE')
+    .map(r => ({ site_code: String(r[c('site_code')]).trim(), site_type: String(r[c('site_type')]).trim().toLowerCase(),
+      site_name: String(r[c('site_name')]).trim(), city: String(r[c('city')]).trim(), state: String(r[c('state')]).trim() }))
+    .filter(s => SITE_TYPES.indexOf(s.site_type) >= 0 && s.site_name);
+  log_('sites', d.device_id, '', 'success', list.length + ' sites', Date.now() - t0);
+  return json_({ ok: true, sites: list });
+}
+// "Not in the list": a temporary row (not active, needs_review) — someone at CASIO checks it and makes it a real row
+function siteRequest_(d, t0) {
+  const type = String(d.site_type || ''), name = clean_(d.site_name, 80);
+  if (SITE_TYPES.indexOf(type) < 0 || name.length < 3) return json_({ ok: false, error: 'bad request' });
+  const code = 'NEW-' + Utilities.getUuid().replace(/-/g, '').slice(0, 6).toUpperCase();
+  sheet_('sites', SITE_HEAD).appendRow([code, type, name, '', '', '', false, 'needs_review']);
+  log_('site_request', d.device_id, code, 'success', type + ' / ' + name, Date.now() - t0);
+  return json_({ ok: true, site: { site_code: code, site_type: type, site_name: name, city: '', state: '' } });
+}
+// Staff PIN — separate from KEY (D9). Wrong tries are counted per device.
+function pin_(d, t0) {
+  const props = PropertiesService.getScriptProperties(), pin = props.getProperty('STAFF_PIN'), dev = clean_(d.device_id, 12);
+  if (!pin) { log_('pin', dev, 'settings', 'failed', 'STAFF_PIN not set', Date.now() - t0); return json_({ ok: false, error: 'pin not set' }); }
+  if (pin === props.getProperty('KEY')) { log_('pin', dev, 'settings', 'failed', 'STAFF_PIN = KEY', Date.now() - t0); return json_({ ok: false, error: 'pin same as key' }); }
+  const cache = CacheService.getScriptCache(), ck = 'pinfail_' + dev, fails = Number(cache.get(ck)) || 0;
+  if (fails >= PIN_MAX_TRIES) { log_('pin', dev, 'settings', 'failed', 'locked (too many tries)', Date.now() - t0); return json_({ ok: false, error: 'too many tries' }); }
+  if (String(d.pin || '') !== pin) {
+    cache.put(ck, String(fails + 1), PIN_LOCK_SEC);
+    log_('pin', dev, 'settings', 'failed', 'wrong pin (' + (fails + 1) + ')', Date.now() - t0);   // the PIN itself is never logged
+    return json_({ ok: false, error: 'wrong pin' });
+  }
+  cache.remove(ck);
+  log_('pin', dev, 'settings', 'success', '', Date.now() - t0);
+  return json_({ ok: true });
 }
 
 /* ---------- retention ---------- */

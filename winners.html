@@ -163,6 +163,7 @@
   </div>
 </div>
 
+<script src="config.js"></script>
 <script>
   /* ===== Change these for each event ===== */
   const EVENT_NAME = 'HORNBILL FESTIVAL 2026';
@@ -511,11 +512,20 @@
   $('lock-now').onclick = () => showLock('lock button');
   ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, touch, { passive: true }));
 
-  syncTabs();
-  if (unlocked()) { hideLock(); load(); } else showLock();
-  setInterval(() => { if (!document.hidden) load(); }, AUTO_REFRESH_MS);
-  setInterval(() => { if (!unlocked() && !document.body.classList.contains('locked')) showLock('timeout'); }, 30000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+  // company version (config.js): Instagram winners is OFF → the page shows only this note (nothing is loaded)
+  const IG_OFF = !!(window.APP_CONFIG && APP_CONFIG.features && APP_CONFIG.features.instagramPost === false);
+  if (IG_OFF) {
+    document.querySelector('#lock .panel').innerHTML = `<div class="big">📸</div><h3 style="text-align:center">Instagram winners is turned off</h3>
+      <p style="text-align:center">This version does not collect nicknames or Instagram IDs.</p>
+      <div class="row" style="justify-content:center"><a class="btn" href="index.html#games" style="text-decoration:none">← Game Zone</a></div>`;
+    document.body.classList.add('locked'); $('lock').classList.remove('hidden');
+  } else {
+    syncTabs();
+    if (unlocked()) { hideLock(); load(); } else showLock();
+    setInterval(() => { if (!document.hidden) load(); }, AUTO_REFRESH_MS);
+    setInterval(() => { if (!unlocked() && !document.body.classList.contains('locked')) showLock('timeout'); }, 30000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+  }
 </script>
 </body>
 </html>
