@@ -1,6 +1,6 @@
 // MusicTool company server — SPEC_server.md
-// Step 4: /api (+ activate), /admin/activate (Entra ID login), game pages as static files.
-// The other admin pages are added in step 5.
+// /api for the games (device tokens), /admin pages (Entra ID login), game pages as static files,
+// and a daily clean-up of old logs (RetentionService).
 using System.Security.Cryptography;
 using System.Threading.RateLimiting;
 using Microsoft.Extensions.FileProviders;
@@ -8,6 +8,7 @@ using MusicTool.Server;
 using MusicTool.Server.Api;
 using MusicTool.Server.Data;
 using MusicTool.Server.Security;
+using MusicTool.Server.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 var opts = builder.Configuration.GetSection(MusicToolOptions.Section).Get<MusicToolOptions>() ?? new();
@@ -34,6 +35,8 @@ builder.Services.Configure<Microsoft.AspNetCore.Routing.RouteOptions>(o => o.Low
 builder.Services.AddSingleton<OpLog>();
 builder.Services.AddSingleton(sp => new PinGuard(opts.Security.StaffPin, sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton<LegacyApi>();
+builder.Services.AddSingleton<RetentionService>();   // once a day: op_log older than 365 days (§8)
+builder.Services.AddHostedService(sp => sp.GetRequiredService<RetentionService>());
 
 // rate limit per IP (standard RateLimiter, no extra library): /api 120 per minute
 builder.Services.AddRateLimiter(o =>
