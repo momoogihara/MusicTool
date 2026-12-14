@@ -311,16 +311,19 @@
 
   /* ---------- Winner card: drawn in the browser (Canvas), 1080 × 1920 = Instagram Story size ----------
      Design (2026-11-25): dark "night stage" with soft colour lights, big CASIO + game title,
+     (2026-12-14) the CASIO logo now sits on a plain white header so the official CASIO-blue logo (with ®) stands out —
+     brand rules: blue logo never on a dark / patterned / multi-colour background, clear space around it, no effects.
      a gold #1 badge, the LEVEL as a coloured ribbon, and a keyboard strip at the bottom.
      The band 1650–1790 is left empty on purpose → staff put the @mention sticker there. */
   const LEVEL_COLOR = { beginner: '#3DDC97', intermediate: '#4CC9FF', advanced: '#FF5C8A' };
   const GAME_LIGHT = { piano: ['#2546FF', '#8F5CFF'], peekaboo: ['#FF7F3F', '#FF4F9A'] };
   const NOTE_COLORS = ['#FF5A5F', '#FFA62B', '#F5C02E', '#8CCB3A', '#2FBF71', '#20B8AE', '#2FA4E7', '#7B61FF', '#F2569F'];
-  // the white logo is drawn on the dark card; loaded once (same-site file, so the canvas can still be saved)
-  const LOGO = new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'img/casio_logo_white.png'; });
+  // official blue CASIO logo with ® (HQ data, used as-is); loaded once (same-site file, so the canvas can still be saved)
+  const LOGO = new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'img/casio_logo_blue_r.jpg'; });
+  const HEADER_H = 280;   // white header band at the top of the card (logo area)
   async function drawCard(w) {
     try { await Promise.all(['800 100px Inter', '600 40px Inter', '700 100px Fredoka', '600 40px Fredoka'].map(f => document.fonts.load(f))); } catch (e) {}
-    const logo = await LOGO;   // official CASIO logo (white PNG); null → text fallback
+    const logo = await LOGO;   // official CASIO logo (blue, with ®); null → text fallback
     const p = w.pick, W = 1080, H = 1920, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const x = cv.getContext('2d');
     const F = (wt, px, cute) => `${wt} ${px}px ${cute ? 'Fredoka, ' : ''}Inter, system-ui, sans-serif`;
@@ -342,12 +345,17 @@
     // floating notes + sparkles (fixed positions → the same card every time)
     [[90, 560, 64, 0, -.25], [985, 470, 74, 3, .2], [70, 1180, 56, 6, -.1], [1010, 1270, 60, 7, .25], [150, 960, 44, 4, .1], [930, 760, 46, 8, -.2]].forEach(([nx, ny, s, ci, rot]) => {
       x.save(); x.translate(nx, ny); x.rotate(rot); x.font = F(700, s); x.fillStyle = NOTE_COLORS[ci]; x.textAlign = 'center'; x.fillText(ci % 2 ? '♫' : '♪', 0, 0); x.restore(); });
-    [[210, 330, 16, '#FFD54A'], [880, 300, 22, '#fff'], [300, 840, 14, '#fff'], [800, 1110, 18, '#FFD54A'], [990, 1710, 14, '#fff'], [120, 1420, 18, '#FFD54A']].forEach(s => sparkle(...s));
+    [[110, 330, 16, '#FFD54A'], [965, 340, 22, '#fff'], [300, 840, 14, '#fff'], [800, 1110, 18, '#FFD54A'], [990, 1710, 14, '#fff'], [120, 1420, 18, '#FFD54A']].forEach(s => sparkle(...s));
 
-    // 2. top: CASIO + event pill (Hornbill Festival · CASIO booth)
-    if (logo) { const lw = 420, lh = lw * logo.height / logo.width; x.drawImage(logo, (W - lw) / 2, 178 - lh, lw, lh); }
-    else spaced('CASIO', W / 2, 180, F(800, 76), '#fff', 26);
-    pill(EVENT_NAME + ' · CASIO BOOTH', 262, 800, 32, '#FFD54A', '#14142B', 40, 76, 4);
+    // 2. top: plain white header with the blue CASIO logo, then the event pill (Hornbill Festival · CASIO booth)
+    //    logo 520px wide (≥ 50px digital minimum); letter height ≈ 94px → clear space ≥ 31px above/below, ≥ 47px left/right.
+    //    Nothing else is drawn inside the header, so the logo stands alone on one colour.
+    x.fillStyle = '#FFFFFF'; x.fillRect(0, 0, W, HEADER_H);
+    const hl = x.createLinearGradient(0, 0, W, 0); hl.addColorStop(0, c1); hl.addColorStop(.5, LV); hl.addColorStop(1, c2);
+    x.fillStyle = hl; x.fillRect(0, HEADER_H, W, 10);   // thin colour line under the header (same style as the keyboard strip)
+    if (logo) { const lw = 520, lh = lw * logo.height / logo.width; x.drawImage(logo, (W - lw) / 2, (HEADER_H - lh) / 2, lw, lh); }
+    else spaced('CASIO', W / 2, HEADER_H / 2 + 28, F(800, 80), '#0A3282', 26);
+    pill(EVENT_NAME + ' · CASIO BOOTH', 352, 800, 32, '#FFD54A', '#14142B', 40, 76, 4);
 
     // 3. game title — big, two lines, soft gradient
     const words = GAME_NAME[w.game].toUpperCase().split(' ');

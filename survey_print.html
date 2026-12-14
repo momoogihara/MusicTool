@@ -54,8 +54,12 @@
   .half .steps b { width: 6.5mm; height: 6.5mm; font-size: 9pt; margin-bottom: 1.2mm; }
   .half .foot { font-size: 8pt; margin-top: 4mm; }
   .half .tag { font-weight: 800; letter-spacing: .3em; font-size: 10pt; }
-  .logo { display: block; height: auto; }   /* official blue CASIO logo */
-  .poster .logo { width: 40mm; } .half .logo { width: 30mm; margin-bottom: 3mm; }
+  /* official CASIO logo with ® (img/casio_logo_blue_r.jpg = HQ data, used as-is: no recolour / crop / effects).
+     Brand rules (CASIO Brand Guidelines 2024.06): logo body ≥ 35mm so the ® keeps its standard size (print minimum 12mm);
+     clear space top/bottom ≥ 1/3 and left/right ≥ 1/2 of the letter height; plain white background only. */
+  .logo { display: block; height: auto; }
+  .poster .logo { width: 45mm; margin: 0 4.1mm 2.7mm 0; }   /* letter height ≈ 8.1mm */
+  .half .logo { width: 38mm; margin: 2.3mm 3.4mm 3mm 0; }   /* letter height ≈ 6.9mm */
   @media print { body { background: #fff; } .bar { display: none; } .page { margin: 0; } }
 </style>
 </head>
@@ -65,7 +69,7 @@
   <section class="page">
     <div class="card poster">
       <div class="band"></div>
-      <div class="brand"><img class="logo" src="img/casio_logo_blue.png" alt="CASIO"><span>HORNBILL FESTIVAL · CASIO BOOTH</span></div>
+      <div class="brand"><img class="logo" src="img/casio_logo_blue_r.jpg" alt="CASIO®"><span>HORNBILL FESTIVAL · CASIO BOOTH</span></div>
       <div class="eyebrow">QUICK SURVEY · 1 MIN</div>
       <h1>Tell us what<br>you think</h1>
       <div class="reward">🎁 Free CASIO sticker</div>
@@ -82,7 +86,7 @@
   <section class="page">
     <div class="card half"><div class="band"></div>
       <div class="qr"><img src="img/survey_qr.png" alt="Survey QR code"></div>
-      <div class="tag"><img class="logo" src="img/casio_logo_blue.png" alt="CASIO"></div>
+      <div class="tag"><img class="logo" src="img/casio_logo_blue_r.jpg" alt="CASIO®"></div>
       <div><div class="eyebrow">QUICK SURVEY · 1 MIN</div><h1>Tell us what you think</h1></div>
       <div class="reward">🎁 Free CASIO sticker</div>
       <div class="steps"><div><b>1</b>Scan with your phone</div><div><b>2</b>Answer the survey</div><div><b>3</b>Show the finished screen to our staff</div></div>
@@ -90,7 +94,7 @@
     </div>
     <div class="card half"><div class="band"></div>
       <div class="qr"><img src="img/survey_qr.png" alt="Survey QR code"></div>
-      <div class="tag"><img class="logo" src="img/casio_logo_blue.png" alt="CASIO"></div>
+      <div class="tag"><img class="logo" src="img/casio_logo_blue_r.jpg" alt="CASIO®"></div>
       <div><div class="eyebrow">QUICK SURVEY · 1 MIN</div><h1>Tell us what you think</h1></div>
       <div class="reward">🎁 Free CASIO sticker</div>
       <div class="steps"><div><b>1</b>Scan with your phone</div><div><b>2</b>Answer the survey</div><div><b>3</b>Show the finished screen to our staff</div></div>
