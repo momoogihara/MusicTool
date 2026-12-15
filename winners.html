@@ -317,8 +317,8 @@
   const LEVEL_COLOR = { beginner: '#3DDC97', intermediate: '#4CC9FF', advanced: '#FF5C8A' };
   const GAME_LIGHT = { piano: ['#2546FF', '#8F5CFF'], peekaboo: ['#FF7F3F', '#FF4F9A'] };
   const NOTE_COLORS = ['#FF5A5F', '#FFA62B', '#F5C02E', '#8CCB3A', '#2FBF71', '#20B8AE', '#2FA4E7', '#7B61FF', '#F2569F'];
-  // official blue CASIO logo with ® (HQ data, used as-is); loaded once (same-site file, so the canvas can still be saved)
-  const LOGO = new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'img/casio_logo_blue_r.jpg'; });
+  // official blue CASIO logo with ® (HQ PNG, transparent background, only the empty margin trimmed); loaded once (same-site file, so the canvas can still be saved)
+  const LOGO = new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'img/casio_logo_blue_r.png'; });
   const HEADER_H = 280;   // white header band at the top of the card (logo area)
   async function drawCard(w) {
     try { await Promise.all(['800 100px Inter', '600 40px Inter', '700 100px Fredoka', '600 40px Fredoka'].map(f => document.fonts.load(f))); } catch (e) {}
