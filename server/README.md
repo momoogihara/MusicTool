@@ -200,7 +200,7 @@ Power BI Desktop → **Get data → SQL Server** → server, database `MusicTool
 For scheduled refresh in the Power BI service, an on-premises data gateway is needed (IT).
 
 `v_summary` columns: `date` (India date), `device_id`, `site_code`, `site_type`, `site_name`, `city`, `state`, `area`,
-`game`, `level`, `song`, `time_band` (2-hour band, e.g. `16-18`), `plays`, `clears`, `avg_score`, `max_score`,
+`game`, `level`, `song`, `time_band` (always `00-24` = whole day since 2026-12; older rows may have 2-hour bands), `plays`, `clears`, `avg_score`, `max_score`,
 `avg_accuracy`, `app_version`, `sent_utc`, `received_utc`.
 
 People without Power BI: admin page **Totals → ⬇ Download CSV** (same columns).

@@ -5,7 +5,7 @@
    What is kept on this device (localStorage):
      casio.device_id  'd-7f3a9c' (made once, automatically)
      casio.site       { site_code, site_type, site_name, state }  — set in ⚙ Staff settings
-     casio.plays      1 row per play: game, level, song, score, clear, accuracy, date, 2-hour band,
+     casio.plays      1 row per play: game, level, song, score, clear, accuracy, date, time band ('00-24' = whole day),
                       site_code, display name ("🐼 Panda 03"), sent flag. No nickname, no exact time.
    What is sent to CASIO: only daily totals (summaryRows) — never the display name or the time of a play.
    Needs config.js first. */
@@ -39,7 +39,8 @@
 
   /* ---------- time band (local time of the device) ---------- */
   function timeBand(d = new Date()) {
-    const n = Math.max(1, Number(CFG.timeBandHours) || 2), s = Math.floor(d.getHours() / n) * n;
+    // fallback is the whole day, so a missing setting never sends the time of day
+    const n = Math.max(1, Number(CFG.timeBandHours) || 24), s = Math.floor(d.getHours() / n) * n;
     return `${pad(s)}-${pad(Math.min(24, s + n))}`;
   }
 

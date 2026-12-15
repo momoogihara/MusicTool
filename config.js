@@ -21,6 +21,8 @@ window.APP_CONFIG = {
     send: 'summary',        // 'summary' = send daily totals only | 'none' = send nothing
     unsetSite: 'block'      // 'block' = no site set → "Ask CASIO staff" | 'home' = play anyway (future, personal use)
   },
-  timeBandHours: 2,         // the summary counts plays per 2-hour band (10-12, 12-14 …)
+  timeBandHours: 24,        // 24 = one band for the whole day ('00-24'). Why: with smaller bands, a site + time of day
+                            // could point to one child at a small school (Legal review, 2026-12). The column stays so the
+                            // server and old data keep the same shape; a smaller number brings bands back if ever needed.
   rankingTopN: 3            // how many players the ranking shows
 };
