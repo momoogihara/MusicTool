@@ -93,7 +93,8 @@ public sealed partial class LegacyApi(SiteStore sites, DeviceStore devices, Summ
         if (row.status != "active") return (null, "device turned off");
         if (row.expires_utc <= clock.GetUtcNow().UtcDateTime) return (null, "device expired");
         if (row.device_id != dev) return (null, "device_id differs from the token's device");
-        await devices.TouchAsync(row.device_id, null);
+        // a working, not-yet-expired token is extended on every use (sliding expiry, §5-3)
+        await devices.TouchAsync(row.device_id, null, clock.GetUtcNow().UtcDateTime.AddDays(opts.DeviceTokenDays));
         return (row, "");
     }
 

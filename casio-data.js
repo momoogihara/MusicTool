@@ -144,6 +144,11 @@
       const t = dayOf(), c = conn();
       if (F.send !== 'summary') return { ok: false, error: 'sending is off' };
       if (!c.url || !c.key) return { ok: false, error: 'not connected' };
+      // Days the server would refuse ("date out of range") are dropped first. Why: one refused row makes the
+      // whole send fail, so a device left unused for a month would otherwise never send again.
+      // Stricter than the server by one day, so a small clock difference cannot block the send.
+      const oldest = dayOf(new Date(Date.now() - (KEEP_UNSENT_DAYS - 1) * 864e5));
+      if (plays().some(p => p.date < oldest)) store.set(K.plays, plays().filter(p => p.date >= oldest));
       let dates = [...new Set(plays().filter(p => !p.sent).map(p => p.date))];
       if (which === 'old') dates = dates.filter(d => d < t);
       else if (plays().some(p => p.date === t) && !dates.includes(t)) dates.push(t);

@@ -13,15 +13,21 @@ public sealed class DeviceStore(Db db)
             "SELECT device_id, site_code, status, expires_utc FROM dbo.devices WHERE token_hash = @hash", new { hash });
     }
 
-    /// <summary>Last time the device used the API (and the game version, when it is known).</summary>
-    public async Task TouchAsync(string deviceId, string? appVersion)
+    /// <summary>
+    /// Last time the device used the API (and the game version, when it is known).
+    /// When <paramref name="extendToUtc"/> is given, the token's end date moves forward to it (never back).
+    /// Why: a device in daily use should not need a new QR every 400 days; only devices left unused expire
+    /// (SPEC_server.md §5-3, 2026-12-16).
+    /// </summary>
+    public async Task TouchAsync(string deviceId, string? appVersion, DateTime? extendToUtc = null)
     {
         await using var c = await db.OpenAsync();
         await c.ExecuteAsync(
             """
-            UPDATE dbo.devices SET last_seen_utc = SYSUTCDATETIME(), app_version = ISNULL(@appVersion, app_version)
+            UPDATE dbo.devices SET last_seen_utc = SYSUTCDATETIME(), app_version = ISNULL(@appVersion, app_version),
+                   expires_utc = CASE WHEN @extendToUtc > expires_utc THEN @extendToUtc ELSE expires_utc END
             WHERE device_id = @deviceId
-            """, new { deviceId, appVersion });
+            """, new { deviceId, appVersion, extendToUtc });
     }
 
     /// <summary>

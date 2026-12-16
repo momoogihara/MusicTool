@@ -72,6 +72,23 @@ public sealed class ActivateTests : IDisposable
     }
 
     [Fact]
+    public async Task A_device_in_use_keeps_working_but_an_unused_one_expires()
+    {
+        var used = App.NewDeviceId(); var unused = App.NewDeviceId();
+        var tUsed = (await Activate(NewCode(), used)).GetProperty("token").GetString()!;
+        var tUnused = (await Activate(NewCode(), unused)).GetProperty("token").GetString()!;
+        Task<JsonElement> Sites(string dev, string key) => _app.PostAsync(new { action = "sites", device_id = dev, key });
+
+        _app.Clock.Advance(TimeSpan.FromDays(300));
+        Assert.True((await Sites(used, tUsed)).GetProperty("ok").GetBoolean());   // used → end date moves to day 700
+        _app.Clock.Advance(TimeSpan.FromDays(150));                                // day 450
+        Assert.True((await Sites(used, tUsed)).GetProperty("ok").GetBoolean());
+        Assert.Equal("wrong key", Err(await Sites(unused, tUnused)));             // not used since day 0 → expired
+        // an expired token is not brought back by trying again
+        Assert.Equal("wrong key", Err(await Sites(unused, tUnused)));
+    }
+
+    [Fact]
     public async Task A_changed_or_foreign_QR_is_bad_code()
     {
         var code = NewCode();
